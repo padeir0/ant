@@ -1,0 +1,7 @@
+; MIT License — Copyright 2025 Artur Iure Vianna Fernandes
+; Inert storage. It is born full, so it has nothing to do.
+.class jar
+.size 7350
+.memory 0
+loop:
+    goto loop

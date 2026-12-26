@@ -1,0 +1,548 @@
+; MIT License — Copyright 2025 Artur Iure Vianna Fernandes
+.class queen
+.size 14000
+.memory 4
+.radius 2
+.tune MINERS 3 1 5 1 ; miners the queen breeds
+.tune BREED_AT 13150 11650 13950 50 ; queen energy needed to breed one
+.tune QUEEN_BANK 9160 7910 11910 250 ; queen stores a jar at this energy (after breeding)
+.tune MINER_BANK 9910 7910 9910 100 ; miners store a jar at this energy
+.tune LOW 200 100 800 50 ; below this, refuel from a friend or stand still
+; [0] [1] waypoint x,y   [2] rows finished   [3] miners born (queen)
+; r1 r2 position   r3 r4 step offset   r7 energy
+; The queen sweeps the band that contains her start. Her first waypoint is
+; the row above, so that the first turn lands her on her own row.
+    position -> r1, r2
+    div r2, 5 -> r2
+    floor r2 -> r2
+    mul r2, 5 -> r2
+    add r2, 55 -> r2
+    mod r2, 60 -> r2
+    add r2, 2 -> [1]
+    mov 2 -> [0]
+    goto check
+
+; ---- main loop ----
+loop:
+    enemy-count -> r0
+    goto threat if r0
+forage:
+    total-energy -> r0          ; nothing in sight: skip the 24 tile checks
+    goto scan if r0
+nav:
+    set-ge [2], 12 -> r0        ; whole map swept: stay put and save energy
+    goto loop if r0
+    energy -> r7
+    set-l r7, LOW -> r0
+    goto refuel if r0
+    position -> r1, r2
+    dirTo r1, r2, [0], [1] -> r3, r4
+
+; ---- one step toward r3,r4, digging through sand ----
+step:
+    goto obstructed if tags[r3,r4]
+    move r3, r4
+    goto loop
+obstructed:
+    set-e tags[r3,r4], SAND -> r0
+    goto dig if r0
+    set-e r3, 0 -> r0           ; offset 0,0: we are on the waypoint
+    set-e r4, 0 -> r5
+    mul r0, r5 -> r0
+    goto turn if r0
+    set-ge tags[r3,r4], ROCK -> r0   ; rock or map edge: give up on this waypoint
+    goto turn if r0
+    rand 3 -> r3                ; an ant is in the way: sidestep
+    sub r3, 1 -> r3
+    rand 3 -> r4
+    sub r4, 1 -> r4
+    goto loop if tags[r3,r4]
+    move r3, r4
+    goto loop
+dig:                            ; move the sand in front to the tile behind
+    scale r3, r4, -1 -> r5, r6
+    goto dig_aside if tags[r5,r6]
+    goto dig_aside if food[r5,r6]
+    build r3, r4, r5, r6
+    goto loop
+dig_aside:                      ; tile behind is taken: dump anywhere free
+    rand 3 -> r5
+    sub r5, 1 -> r5
+    rand 3 -> r6
+    sub r6, 1 -> r6
+    goto loop if tags[r5,r6]
+    build r3, r4, r5, r6
+    goto loop
+
+; ---- serpentine: cross to the other end, five rows further down ----
+turn:
+    sub 59, [0] -> [0]
+    add [1], 5 -> [1]
+    set-g [1], 57 -> r0
+    mul r0, 60 -> r0
+    sub [1], r0 -> [1]
+    add [2], 1 -> [2]
+    goto loop
+
+; ---- food: own tile, then the 8 neighbours, then the radius-2 ring ----
+scan:
+    goto eat if food[0,0]
+    goto near_nw if food[-1,-1]
+back_nw:
+    goto near_n if food[0,-1]
+back_n:
+    goto near_ne if food[1,-1]
+back_ne:
+    goto near_w if food[-1,0]
+back_w:
+    goto near_e if food[1,0]
+back_e:
+    goto near_sw if food[-1,1]
+back_sw:
+    goto near_s if food[0,1]
+back_s:
+    goto near_se if food[1,1]
+back_se:
+    goto far_20 if food[0,-2]
+back_20:
+    goto far_42 if food[2,0]
+back_42:
+    goto far_24 if food[0,2]
+back_24:
+    goto far_02 if food[-2,0]
+back_02:
+    goto far_30 if food[1,-2]
+back_30:
+    goto far_41 if food[2,-1]
+back_41:
+    goto far_43 if food[2,1]
+back_43:
+    goto far_34 if food[1,2]
+back_34:
+    goto far_14 if food[-1,2]
+back_14:
+    goto far_03 if food[-2,1]
+back_03:
+    goto far_01 if food[-2,-1]
+back_01:
+    goto far_10 if food[-1,-2]
+back_10:
+    goto far_40 if food[2,-2]
+back_40:
+    goto far_44 if food[2,2]
+back_44:
+    goto far_04 if food[-2,2]
+back_04:
+    goto far_00 if food[-2,-2]
+back_00:
+    goto nav
+near_nw:
+    goto back_nw if friends[-1,-1]
+    goto back_nw if enemies[-1,-1]
+    mov -1 -> r3
+    mov -1 -> r4
+    goto step
+near_n:
+    goto back_n if friends[0,-1]
+    goto back_n if enemies[0,-1]
+    mov 0 -> r3
+    mov -1 -> r4
+    goto step
+near_ne:
+    goto back_ne if friends[1,-1]
+    goto back_ne if enemies[1,-1]
+    mov 1 -> r3
+    mov -1 -> r4
+    goto step
+near_w:
+    goto back_w if friends[-1,0]
+    goto back_w if enemies[-1,0]
+    mov -1 -> r3
+    mov 0 -> r4
+    goto step
+near_e:
+    goto back_e if friends[1,0]
+    goto back_e if enemies[1,0]
+    mov 1 -> r3
+    mov 0 -> r4
+    goto step
+near_sw:
+    goto back_sw if friends[-1,1]
+    goto back_sw if enemies[-1,1]
+    mov -1 -> r3
+    mov 1 -> r4
+    goto step
+near_s:
+    goto back_s if friends[0,1]
+    goto back_s if enemies[0,1]
+    mov 0 -> r3
+    mov 1 -> r4
+    goto step
+near_se:
+    goto back_se if friends[1,1]
+    goto back_se if enemies[1,1]
+    mov 1 -> r3
+    mov 1 -> r4
+    goto step
+far_20:
+    goto back_20 if friends[0,-2]
+    goto back_20 if enemies[0,-2]
+    mov 0 -> r3
+    mov -1 -> r4
+    goto step
+far_42:
+    goto back_42 if friends[2,0]
+    goto back_42 if enemies[2,0]
+    mov 1 -> r3
+    mov 0 -> r4
+    goto step
+far_24:
+    goto back_24 if friends[0,2]
+    goto back_24 if enemies[0,2]
+    mov 0 -> r3
+    mov 1 -> r4
+    goto step
+far_02:
+    goto back_02 if friends[-2,0]
+    goto back_02 if enemies[-2,0]
+    mov -1 -> r3
+    mov 0 -> r4
+    goto step
+far_30:
+    goto back_30 if friends[1,-2]
+    goto back_30 if enemies[1,-2]
+    mov 1 -> r3
+    mov -1 -> r4
+    goto step
+far_41:
+    goto back_41 if friends[2,-1]
+    goto back_41 if enemies[2,-1]
+    mov 1 -> r3
+    mov -1 -> r4
+    goto step
+far_43:
+    goto back_43 if friends[2,1]
+    goto back_43 if enemies[2,1]
+    mov 1 -> r3
+    mov 1 -> r4
+    goto step
+far_34:
+    goto back_34 if friends[1,2]
+    goto back_34 if enemies[1,2]
+    mov 1 -> r3
+    mov 1 -> r4
+    goto step
+far_14:
+    goto back_14 if friends[-1,2]
+    goto back_14 if enemies[-1,2]
+    mov -1 -> r3
+    mov 1 -> r4
+    goto step
+far_03:
+    goto back_03 if friends[-2,1]
+    goto back_03 if enemies[-2,1]
+    mov -1 -> r3
+    mov 1 -> r4
+    goto step
+far_01:
+    goto back_01 if friends[-2,-1]
+    goto back_01 if enemies[-2,-1]
+    mov -1 -> r3
+    mov -1 -> r4
+    goto step
+far_10:
+    goto back_10 if friends[-1,-2]
+    goto back_10 if enemies[-1,-2]
+    mov -1 -> r3
+    mov -1 -> r4
+    goto step
+far_40:
+    goto back_40 if friends[2,-2]
+    goto back_40 if enemies[2,-2]
+    mov 1 -> r3
+    mov -1 -> r4
+    goto step
+far_44:
+    goto back_44 if friends[2,2]
+    goto back_44 if enemies[2,2]
+    mov 1 -> r3
+    mov 1 -> r4
+    goto step
+far_04:
+    goto back_04 if friends[-2,2]
+    goto back_04 if enemies[-2,2]
+    mov -1 -> r3
+    mov 1 -> r4
+    goto step
+far_00:
+    goto back_00 if friends[-2,-2]
+    goto back_00 if enemies[-2,-2]
+    mov -1 -> r3
+    mov -1 -> r4
+    goto step
+eat:
+    harvest
+
+; ---- spend surplus: called whenever energy may have gone up ----
+check:
+    energy -> r7
+    set-l [3], MINERS -> r0
+    set-ge r7, BREED_AT -> r6
+    mul r0, r6 -> r0
+    goto breed if r0
+    set-ge [3], MINERS -> r0
+    set-ge r7, QUEEN_BANK -> r6
+    mul r0, r6 -> r0
+    goto bank if r0
+    goto loop
+
+; ---- low on energy: take some from an adjacent friend ----
+refuel:
+    goto sip_nw if friends[-1,-1]
+    goto sip_n if friends[0,-1]
+    goto sip_ne if friends[1,-1]
+    goto sip_w if friends[-1,0]
+    goto sip_e if friends[1,0]
+    goto sip_sw if friends[-1,1]
+    goto sip_s if friends[0,1]
+    goto sip_se if friends[1,1]
+    goto loop
+sip_nw:
+    attack -1, -1
+    goto check
+sip_n:
+    attack 0, -1
+    goto check
+sip_ne:
+    attack 1, -1
+    goto check
+sip_w:
+    attack -1, 0
+    goto check
+sip_e:
+    attack 1, 0
+    goto check
+sip_sw:
+    attack -1, 1
+    goto check
+sip_s:
+    attack 0, 1
+    goto check
+sip_se:
+    attack 1, 1
+    goto check
+
+; ---- enemies: bite neighbours; approach visible ones if we have room ----
+threat:
+    goto bite_nw if enemies[-1,-1]
+    goto bite_n if enemies[0,-1]
+    goto bite_ne if enemies[1,-1]
+    goto bite_w if enemies[-1,0]
+    goto bite_e if enemies[1,0]
+    goto bite_sw if enemies[-1,1]
+    goto bite_s if enemies[0,1]
+    goto bite_se if enemies[1,1]
+    energy -> r7
+    set-ge r7, 13400 -> r0
+    goto forage if r0
+    goto chase_20 if enemies[0,-2]
+    goto chase_42 if enemies[2,0]
+    goto chase_24 if enemies[0,2]
+    goto chase_02 if enemies[-2,0]
+    goto chase_30 if enemies[1,-2]
+    goto chase_41 if enemies[2,-1]
+    goto chase_43 if enemies[2,1]
+    goto chase_34 if enemies[1,2]
+    goto chase_14 if enemies[-1,2]
+    goto chase_03 if enemies[-2,1]
+    goto chase_01 if enemies[-2,-1]
+    goto chase_10 if enemies[-1,-2]
+    goto chase_40 if enemies[2,-2]
+    goto chase_44 if enemies[2,2]
+    goto chase_04 if enemies[-2,2]
+    goto chase_00 if enemies[-2,-2]
+    goto forage
+bite_nw:
+    energy -> r7
+    set-ge r7, 13500 -> r0
+    goto bank if r0
+    attack -1, -1
+    goto check
+bite_n:
+    energy -> r7
+    set-ge r7, 13500 -> r0
+    goto bank if r0
+    attack 0, -1
+    goto check
+bite_ne:
+    energy -> r7
+    set-ge r7, 13500 -> r0
+    goto bank if r0
+    attack 1, -1
+    goto check
+bite_w:
+    energy -> r7
+    set-ge r7, 13500 -> r0
+    goto bank if r0
+    attack -1, 0
+    goto check
+bite_e:
+    energy -> r7
+    set-ge r7, 13500 -> r0
+    goto bank if r0
+    attack 1, 0
+    goto check
+bite_sw:
+    energy -> r7
+    set-ge r7, 13500 -> r0
+    goto bank if r0
+    attack -1, 1
+    goto check
+bite_s:
+    energy -> r7
+    set-ge r7, 13500 -> r0
+    goto bank if r0
+    attack 0, 1
+    goto check
+bite_se:
+    energy -> r7
+    set-ge r7, 13500 -> r0
+    goto bank if r0
+    attack 1, 1
+    goto check
+chase_20:
+    mov 0 -> r3
+    mov -1 -> r4
+    goto chase
+chase_42:
+    mov 1 -> r3
+    mov 0 -> r4
+    goto chase
+chase_24:
+    mov 0 -> r3
+    mov 1 -> r4
+    goto chase
+chase_02:
+    mov -1 -> r3
+    mov 0 -> r4
+    goto chase
+chase_30:
+    mov 1 -> r3
+    mov -1 -> r4
+    goto chase
+chase_41:
+    mov 1 -> r3
+    mov -1 -> r4
+    goto chase
+chase_43:
+    mov 1 -> r3
+    mov 1 -> r4
+    goto chase
+chase_34:
+    mov 1 -> r3
+    mov 1 -> r4
+    goto chase
+chase_14:
+    mov -1 -> r3
+    mov 1 -> r4
+    goto chase
+chase_03:
+    mov -1 -> r3
+    mov 1 -> r4
+    goto chase
+chase_01:
+    mov -1 -> r3
+    mov -1 -> r4
+    goto chase
+chase_10:
+    mov -1 -> r3
+    mov -1 -> r4
+    goto chase
+chase_40:
+    mov 1 -> r3
+    mov -1 -> r4
+    goto chase
+chase_44:
+    mov 1 -> r3
+    mov 1 -> r4
+    goto chase
+chase_04:
+    mov -1 -> r3
+    mov 1 -> r4
+    goto chase
+chase_00:
+    mov -1 -> r3
+    mov -1 -> r4
+    goto chase
+chase:
+    goto forage if friends[r3,r4]
+    goto forage if enemies[r3,r4]
+    goto step
+
+; ---- store surplus as a full, inert jar ----
+bank:
+    position -> r1, r2
+    rand 8 -> r5
+    mov 8 -> r6
+bank_try:
+    set-ge r5, 4 -> r0          ; map 0..7 to the eight neighbours
+    add r5, r0 -> r3
+    mod r3, 3 -> r4
+    sub r3, r4 -> r3
+    div r3, 3 -> r3
+    sub r4, 1 -> r4
+    sub r3, 1 -> r3
+    goto bank_next if tags[r4,r3]
+    goto bank_next if food[r4,r3]   ; never bury food under an ant
+    add r2, r3 -> r0
+    mod r0, 5 -> r0
+    set-e r0, 2 -> r0           ; keep the sweep rows clear
+    goto bank_next if r0
+    spawn jar, r4, r3
+    goto loop
+bank_next:
+    add r5, 1 -> r5
+    mod r5, 8 -> r5
+    sub r6, 1 -> r6
+    goto bank_try if r6
+    goto nav
+
+; ---- breed a miner and tell it which band to sweep ----
+breed:
+    position -> r1, r2
+    rand 8 -> r5
+    mov 8 -> r6
+breed_try:
+    set-ge r5, 4 -> r0          ; map 0..7 to the eight neighbours
+    add r5, r0 -> r3
+    mod r3, 3 -> r4
+    sub r3, r4 -> r3
+    div r3, 3 -> r3
+    sub r4, 1 -> r4
+    sub r3, 1 -> r3
+    goto breed_next if tags[r4,r3]
+    goto breed_next if food[r4,r3]   ; never bury food under an ant
+    add r2, r3 -> r0
+    mod r0, 5 -> r0
+    set-e r0, 2 -> r0           ; keep the sweep rows clear
+    goto breed_next if r0
+    spawn miner, r4, r3
+    energy -> r0
+    sub r7, r0 -> r0
+    set-g r0, 1000 -> r0        ; energy dropped a lot: the birth happened
+    goto named if r0
+    goto loop
+named:
+    add [3], 1 -> [3]
+    add MINERS, 1 -> r0
+    div 12, r0 -> r0
+    mul [3], r0 -> r0
+    floor r0 -> r0
+    send r0
+    goto loop
+breed_next:
+    add r5, 1 -> r5
+    mod r5, 8 -> r5
+    sub r6, 1 -> r6
+    goto breed_try if r6
+    goto nav

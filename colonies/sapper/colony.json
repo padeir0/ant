@@ -1,0 +1,10 @@
+{
+  "id": "sapper",
+  "name": "HoneypotSapper",
+  "queen": "queen",
+  "files": [
+    "queen.ant",
+    "miner.ant",
+    "jar.ant"
+  ]
+}
