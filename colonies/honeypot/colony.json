@@ -1,0 +1,10 @@
+{
+  "id": "honeypot",
+  "name": "Honeypot",
+  "queen": "queen",
+  "files": [
+    "queen.ant",
+    "printer.ant",
+    "jar.ant"
+  ]
+}

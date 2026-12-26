@@ -1,0 +1,187 @@
+; Honeypot colony. Strategy: mobile gatherers turn ground food into immobile, born-full ants.
+; PRINTER: harvests; when rich enough, steps forward and leaves a full jar behind.
+; [0],[1] heading   [2] wait after a failed spawn
+.class printer
+.size 6000
+.memory 3
+.radius 1
+    rand 2 -> r0
+    mul r0, 2 -> r0
+    sub r0, 1 -> [0]
+    rand 3 -> r0
+    sub r0, 1 -> [1]
+loop:
+    enemy-count -> r0
+    goto fight if r0
+calm:
+    energy -> r1
+    goto wait if [2]
+    add RESERVE, 4250 -> r3
+    set-ge r1, r3 -> r0
+    goto print if r0
+    goto feed
+wait:
+    sub [2], 1 -> [2]
+; harvest under own feet, otherwise walk
+feed:
+    set-l food[0, 0], MINFOOD -> r0
+    goto walk if r0
+    set-g r1, 5960 -> r0
+    goto walk if r0
+    harvest
+    goto loop
+; step along the heading, then spawn a jar on the tile just left
+print:
+    goto dodge if tags[[0], [1]]
+    move [0], [1]
+    sub 0, [0] -> r4
+    sub 0, [1] -> r5
+    goto loop if tags[r4, r5]
+    energy -> r1
+    spawn jar, r4, r5
+    energy -> r0
+    sub r1, r0 -> r0
+    set-l r0, 4000 -> r0
+    goto failed if r0
+    rand 6 -> r0
+    goto loop if r0
+    goto turn
+failed:
+    mov BACKOFF -> [2]
+    goto loop
+dodge:
+    rand 3 -> r0
+    sub r0, 1 -> [0]
+    rand 3 -> r0
+    sub r0, 1 -> [1]
+    goto feed
+; richest neighbour, else keep the heading; friends are never bitten
+walk:
+    mov 8 -> r2
+    mov 0 -> r4
+    mov 0 -> r5
+    goto w0 if tags[-1, -1]
+    set-le food[-1, -1], r2 -> r0
+    goto w0 if r0
+    mov food[-1, -1] -> r2
+    mov -1 -> r4
+    mov -1 -> r5
+w0:
+    goto w1 if tags[0, -1]
+    set-le food[0, -1], r2 -> r0
+    goto w1 if r0
+    mov food[0, -1] -> r2
+    mov 0 -> r4
+    mov -1 -> r5
+w1:
+    goto w2 if tags[1, -1]
+    set-le food[1, -1], r2 -> r0
+    goto w2 if r0
+    mov food[1, -1] -> r2
+    mov 1 -> r4
+    mov -1 -> r5
+w2:
+    goto w3 if tags[-1, 0]
+    set-le food[-1, 0], r2 -> r0
+    goto w3 if r0
+    mov food[-1, 0] -> r2
+    mov -1 -> r4
+    mov 0 -> r5
+w3:
+    goto w4 if tags[1, 0]
+    set-le food[1, 0], r2 -> r0
+    goto w4 if r0
+    mov food[1, 0] -> r2
+    mov 1 -> r4
+    mov 0 -> r5
+w4:
+    goto w5 if tags[-1, 1]
+    set-le food[-1, 1], r2 -> r0
+    goto w5 if r0
+    mov food[-1, 1] -> r2
+    mov -1 -> r4
+    mov 1 -> r5
+w5:
+    goto w6 if tags[0, 1]
+    set-le food[0, 1], r2 -> r0
+    goto w6 if r0
+    mov food[0, 1] -> r2
+    mov 0 -> r4
+    mov 1 -> r5
+w6:
+    goto w7 if tags[1, 1]
+    set-le food[1, 1], r2 -> r0
+    goto w7 if r0
+    mov food[1, 1] -> r2
+    mov 1 -> r4
+    mov 1 -> r5
+w7:
+    set-e r2, 8 -> r0
+    goto wander if r0
+    move r4, r5
+    goto loop
+wander:
+    goto turn if tags[[0], [1]]
+    move [0], [1]
+    rand 12 -> r0
+    goto loop if r0
+turn:
+    rand 3 -> r0
+    sub r0, 1 -> [0]
+    rand 3 -> r0
+    sub r0, 1 -> [1]
+    goto loop
+; bite only with real room: a full ant that bites just burns the fee
+fight:
+    energy -> r1
+    set-g r1, 5960 -> r0
+    goto calm if r0
+    set-e tags[-1, -1], ENEMY -> r0
+    goto hit0 if r0
+    set-e tags[0, -1], ENEMY -> r0
+    goto hit1 if r0
+    set-e tags[1, -1], ENEMY -> r0
+    goto hit2 if r0
+    set-e tags[-1, 0], ENEMY -> r0
+    goto hit3 if r0
+    set-e tags[1, 0], ENEMY -> r0
+    goto hit4 if r0
+    set-e tags[-1, 1], ENEMY -> r0
+    goto hit5 if r0
+    set-e tags[0, 1], ENEMY -> r0
+    goto hit6 if r0
+    set-e tags[1, 1], ENEMY -> r0
+    goto hit7 if r0
+    goto calm
+hit0:
+    attack -1, -1
+    attack -1, -1
+    goto loop
+hit1:
+    attack 0, -1
+    attack 0, -1
+    goto loop
+hit2:
+    attack 1, -1
+    attack 1, -1
+    goto loop
+hit3:
+    attack -1, 0
+    attack -1, 0
+    goto loop
+hit4:
+    attack 1, 0
+    attack 1, 0
+    goto loop
+hit5:
+    attack -1, 1
+    attack -1, 1
+    goto loop
+hit6:
+    attack 0, 1
+    attack 0, 1
+    goto loop
+hit7:
+    attack 1, 1
+    attack 1, 1
+    goto loop

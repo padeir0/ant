@@ -1,0 +1,52 @@
+; Honeypot colony. Strategy: mobile gatherers turn ground food into immobile, born-full ants.
+; JAR: born full, never moves, never harvests. Pays nothing until an enemy touches it,
+; then bites back; at 4000 size one bite takes up to 2600 energy.
+.class jar
+.size 4000
+.memory 0
+.radius 1
+idle:
+    enemy-count -> r0
+    set-e r0, 0 -> r0
+    goto idle if r0
+    set-e tags[-1, -1], ENEMY -> r0
+    goto hit0 if r0
+    set-e tags[0, -1], ENEMY -> r0
+    goto hit1 if r0
+    set-e tags[1, -1], ENEMY -> r0
+    goto hit2 if r0
+    set-e tags[-1, 0], ENEMY -> r0
+    goto hit3 if r0
+    set-e tags[1, 0], ENEMY -> r0
+    goto hit4 if r0
+    set-e tags[-1, 1], ENEMY -> r0
+    goto hit5 if r0
+    set-e tags[0, 1], ENEMY -> r0
+    goto hit6 if r0
+    set-e tags[1, 1], ENEMY -> r0
+    goto hit7 if r0
+    goto idle
+hit0:
+    attack -1, -1
+    goto idle
+hit1:
+    attack 0, -1
+    goto idle
+hit2:
+    attack 1, -1
+    goto idle
+hit3:
+    attack -1, 0
+    goto idle
+hit4:
+    attack 1, 0
+    goto idle
+hit5:
+    attack -1, 1
+    goto idle
+hit6:
+    attack 0, 1
+    goto idle
+hit7:
+    attack 1, 1
+    goto idle
