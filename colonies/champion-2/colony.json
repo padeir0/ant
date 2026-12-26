@@ -1,0 +1,9 @@
+{
+  "id": "champion-2",
+  "name": "Shock Lancers (S4-07) [Tuned]",
+  "queen": "queen",
+  "files": [
+    "queen.ant",
+    "worker.ant"
+  ]
+}

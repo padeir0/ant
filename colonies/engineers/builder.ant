@@ -1,0 +1,560 @@
+.class builder
+.size 2500
+.memory 14
+.eyesight 1
+; Builder: persistent origin cache, resource-safe earthworks and local defensive walls.
+    mov ENEMY -> r5
+    mov SAND -> r6
+loop:
+    energy -> r0
+    set-ge r0, 2470 -> r0
+    goto builder_after_eat if r0
+    set-ge food[4], 6 -> r0
+    goto builder_eat if r0
+    goto builder_after_eat
+builder_eat:
+    harvest
+builder_after_eat:
+; Broadcast a refuel request; receivers obtain verified sender coordinates.
+    energy -> r0
+    set-ge r0, 1900 -> r0
+    goto aidDone if r0
+    send 16384
+aidDone:
+    energy -> r0
+    mov 1050 -> r1
+    set-g r1, r0 -> r0
+    goto forage if r0
+    set-e tags[0], r5 -> r0
+    goto wall_top-left if r0
+    set-e tags[1], r5 -> r0
+    goto wall_top if r0
+    set-e tags[2], r5 -> r0
+    goto wall_top-right if r0
+    set-e tags[5], r5 -> r0
+    goto wall_right if r0
+    set-e tags[8], r5 -> r0
+    goto wall_bottom-right if r0
+    set-e tags[7], r5 -> r0
+    goto wall_bottom if r0
+    set-e tags[6], r5 -> r0
+    goto wall_bottom-left if r0
+    set-e tags[3], r5 -> r0
+    goto wall_left if r0
+    recv -> r0, r1, r2
+    set-ne r2, 32768 -> r3
+    goto forage if r3
+    mov 128 -> r2
+    mul r1, r2 -> r1
+    add r0, r1 -> r1
+    position -> r0, r2
+    mul r2, 128 -> r2
+    add r0, r2 -> r2
+    sub r1, r2 -> r3
+    sub r3, -129 -> r0
+    goto broodNext_top-left if r0
+    set-ne tags[0], 1 -> r0
+    goto forage if r0
+    goto wall_bottom-right
+broodNext_top-left:
+    sub r3, -128 -> r0
+    goto broodNext_top if r0
+    set-ne tags[1], 1 -> r0
+    goto forage if r0
+    goto wall_bottom
+broodNext_top:
+    sub r3, -127 -> r0
+    goto broodNext_top-right if r0
+    set-ne tags[2], 1 -> r0
+    goto forage if r0
+    goto wall_bottom-left
+broodNext_top-right:
+    sub r3, 1 -> r0
+    goto broodNext_right if r0
+    set-ne tags[5], 1 -> r0
+    goto forage if r0
+    goto wall_left
+broodNext_right:
+    sub r3, 129 -> r0
+    goto broodNext_bottom-right if r0
+    set-ne tags[8], 1 -> r0
+    goto forage if r0
+    goto wall_top-left
+broodNext_bottom-right:
+    sub r3, 128 -> r0
+    goto broodNext_bottom if r0
+    set-ne tags[7], 1 -> r0
+    goto forage if r0
+    goto wall_top
+broodNext_bottom:
+    sub r3, 127 -> r0
+    goto broodNext_bottom-left if r0
+    set-ne tags[6], 1 -> r0
+    goto forage if r0
+    goto wall_top-right
+broodNext_bottom-left:
+    sub r3, -1 -> r0
+    goto broodNext_left if r0
+    set-ne tags[3], 1 -> r0
+    goto forage if r0
+    goto wall_right
+broodNext_left:
+forage:
+    energy -> r0
+    mov 2100 -> r1
+    set-ge r0, r1 -> r0
+    goto foodScan if r0
+    goto loop if food[4]
+foodScan:
+    goto foodNext_top-left if tags[0]
+    goto food_top-left if food[0]
+foodNext_top-left:
+    goto foodNext_top if tags[1]
+    goto food_top if food[1]
+foodNext_top:
+    goto foodNext_top-right if tags[2]
+    goto food_top-right if food[2]
+foodNext_top-right:
+    goto foodNext_right if tags[5]
+    goto food_right if food[5]
+foodNext_right:
+    goto foodNext_bottom-right if tags[8]
+    goto food_bottom-right if food[8]
+foodNext_bottom-right:
+    goto foodNext_bottom if tags[7]
+    goto food_bottom if food[7]
+foodNext_bottom:
+    goto foodNext_bottom-left if tags[6]
+    goto food_bottom-left if food[6]
+foodNext_bottom-left:
+    goto foodNext_left if tags[3]
+    goto food_left if food[3]
+foodNext_left:
+; Remember recent origins and the bearing, change bearing when a move stalls.
+    position -> r0, r1
+    mov 128 -> r2
+    mul r1, r2 -> r1
+    add r0, r1 -> r1
+    add r1, 1 -> r1
+    mov 13 -> r2
+    mod r1, r2 -> r0
+    set-e [r0], r1 -> r3
+    mov r1 -> [r0]
+    goto navRandom if r3
+    mov [13] -> r1
+    goto navDecode if r1
+navRandom:
+    rand 8 -> r1
+    set-ge r1, 4 -> r2
+    add r1, r2 -> r1
+    add r1, 1 -> r1
+    mov r1 -> [13]
+navDecode:
+    sub r1, 1 -> r1
+    set-e r1, 0 -> r0
+    goto path_top-left if r0
+    set-e r1, 1 -> r0
+    goto path_top if r0
+    set-e r1, 2 -> r0
+    goto path_top-right if r0
+    set-e r1, 5 -> r0
+    goto path_right if r0
+    set-e r1, 8 -> r0
+    goto path_bottom-right if r0
+    set-e r1, 7 -> r0
+    goto path_bottom if r0
+    set-e r1, 6 -> r0
+    goto path_bottom-left if r0
+    goto path_left
+pathMove:
+    move r1
+    goto loop
+food_top-left:
+    move top-left
+    goto loop
+food_top:
+    move top
+    goto loop
+food_top-right:
+    move top-right
+    goto loop
+food_right:
+    move right
+    goto loop
+food_bottom-right:
+    move bottom-right
+    goto loop
+food_bottom:
+    move bottom
+    goto loop
+food_bottom-left:
+    move bottom-left
+    goto loop
+food_left:
+    move left
+    goto loop
+path_top-left:
+    set-ne tags[0], r6 -> r0
+    goto pathMove if r0
+    goto pathNext_top-left_0 if tags[2]
+    goto pathNext_top-left_0 if food[2]
+    mov 2 -> r2
+    goto passageBuild
+pathNext_top-left_0:
+    goto pathNext_top-left_1 if tags[6]
+    goto pathNext_top-left_1 if food[6]
+    mov 6 -> r2
+    goto passageBuild
+pathNext_top-left_1:
+    goto loop
+path_top:
+    set-ne tags[1], r6 -> r0
+    goto pathMove if r0
+    goto pathNext_top_0 if tags[5]
+    goto pathNext_top_0 if food[5]
+    mov 5 -> r2
+    goto passageBuild
+pathNext_top_0:
+    goto pathNext_top_1 if tags[3]
+    goto pathNext_top_1 if food[3]
+    mov 3 -> r2
+    goto passageBuild
+pathNext_top_1:
+    goto loop
+path_top-right:
+    set-ne tags[2], r6 -> r0
+    goto pathMove if r0
+    goto pathNext_top-right_0 if tags[8]
+    goto pathNext_top-right_0 if food[8]
+    mov 8 -> r2
+    goto passageBuild
+pathNext_top-right_0:
+    goto pathNext_top-right_1 if tags[0]
+    goto pathNext_top-right_1 if food[0]
+    mov 0 -> r2
+    goto passageBuild
+pathNext_top-right_1:
+    goto loop
+path_right:
+    set-ne tags[5], r6 -> r0
+    goto pathMove if r0
+    goto pathNext_right_0 if tags[7]
+    goto pathNext_right_0 if food[7]
+    mov 7 -> r2
+    goto passageBuild
+pathNext_right_0:
+    goto pathNext_right_1 if tags[1]
+    goto pathNext_right_1 if food[1]
+    mov 1 -> r2
+    goto passageBuild
+pathNext_right_1:
+    goto loop
+path_bottom-right:
+    set-ne tags[8], r6 -> r0
+    goto pathMove if r0
+    goto pathNext_bottom-right_0 if tags[6]
+    goto pathNext_bottom-right_0 if food[6]
+    mov 6 -> r2
+    goto passageBuild
+pathNext_bottom-right_0:
+    goto pathNext_bottom-right_1 if tags[2]
+    goto pathNext_bottom-right_1 if food[2]
+    mov 2 -> r2
+    goto passageBuild
+pathNext_bottom-right_1:
+    goto loop
+path_bottom:
+    set-ne tags[7], r6 -> r0
+    goto pathMove if r0
+    goto pathNext_bottom_0 if tags[3]
+    goto pathNext_bottom_0 if food[3]
+    mov 3 -> r2
+    goto passageBuild
+pathNext_bottom_0:
+    goto pathNext_bottom_1 if tags[5]
+    goto pathNext_bottom_1 if food[5]
+    mov 5 -> r2
+    goto passageBuild
+pathNext_bottom_1:
+    goto loop
+path_bottom-left:
+    set-ne tags[6], r6 -> r0
+    goto pathMove if r0
+    goto pathNext_bottom-left_0 if tags[0]
+    goto pathNext_bottom-left_0 if food[0]
+    mov 0 -> r2
+    goto passageBuild
+pathNext_bottom-left_0:
+    goto pathNext_bottom-left_1 if tags[8]
+    goto pathNext_bottom-left_1 if food[8]
+    mov 8 -> r2
+    goto passageBuild
+pathNext_bottom-left_1:
+    goto loop
+path_left:
+    set-ne tags[3], r6 -> r0
+    goto pathMove if r0
+    goto pathNext_left_0 if tags[1]
+    goto pathNext_left_0 if food[1]
+    mov 1 -> r2
+    goto passageBuild
+pathNext_left_0:
+    goto pathNext_left_1 if tags[7]
+    goto pathNext_left_1 if food[7]
+    mov 7 -> r2
+    goto passageBuild
+pathNext_left_1:
+    goto loop
+passageBuild:
+    energy -> r0
+    set-g 1050, r0 -> r0
+    goto loop if r0
+    build r1, r2 ; passage
+    move r1
+    goto loop
+wall_top-left:
+    set-ne tags[8], r6 -> r0
+    goto wallFrom_top-left_0 if r0
+    mov 8 -> r1
+    goto wallDest_top-left
+wallFrom_top-left_0:
+    set-ne tags[5], r6 -> r0
+    goto wallFrom_top-left_1 if r0
+    mov 5 -> r1
+    goto wallDest_top-left
+wallFrom_top-left_1:
+    set-ne tags[7], r6 -> r0
+    goto wallFrom_top-left_2 if r0
+    mov 7 -> r1
+    goto wallDest_top-left
+wallFrom_top-left_2:
+    goto wallAttack_top-left
+wallDest_top-left:
+    goto wallTo_top-left_0 if tags[3]
+    goto wallTo_top-left_0 if food[3]
+    mov 3 -> r2
+    goto wallBuild
+wallTo_top-left_0:
+    goto wallTo_top-left_1 if tags[1]
+    goto wallTo_top-left_1 if food[1]
+    mov 1 -> r2
+    goto wallBuild
+wallTo_top-left_1:
+wallAttack_top-left:
+    goto forage
+wall_top:
+    set-ne tags[7], r6 -> r0
+    goto wallFrom_top_0 if r0
+    mov 7 -> r1
+    goto wallDest_top
+wallFrom_top_0:
+    set-ne tags[8], r6 -> r0
+    goto wallFrom_top_1 if r0
+    mov 8 -> r1
+    goto wallDest_top
+wallFrom_top_1:
+    set-ne tags[6], r6 -> r0
+    goto wallFrom_top_2 if r0
+    mov 6 -> r1
+    goto wallDest_top
+wallFrom_top_2:
+    goto wallAttack_top
+wallDest_top:
+    goto wallTo_top_0 if tags[0]
+    goto wallTo_top_0 if food[0]
+    mov 0 -> r2
+    goto wallBuild
+wallTo_top_0:
+    goto wallTo_top_1 if tags[2]
+    goto wallTo_top_1 if food[2]
+    mov 2 -> r2
+    goto wallBuild
+wallTo_top_1:
+wallAttack_top:
+    goto forage
+wall_top-right:
+    set-ne tags[6], r6 -> r0
+    goto wallFrom_top-right_0 if r0
+    mov 6 -> r1
+    goto wallDest_top-right
+wallFrom_top-right_0:
+    set-ne tags[7], r6 -> r0
+    goto wallFrom_top-right_1 if r0
+    mov 7 -> r1
+    goto wallDest_top-right
+wallFrom_top-right_1:
+    set-ne tags[3], r6 -> r0
+    goto wallFrom_top-right_2 if r0
+    mov 3 -> r1
+    goto wallDest_top-right
+wallFrom_top-right_2:
+    goto wallAttack_top-right
+wallDest_top-right:
+    goto wallTo_top-right_0 if tags[1]
+    goto wallTo_top-right_0 if food[1]
+    mov 1 -> r2
+    goto wallBuild
+wallTo_top-right_0:
+    goto wallTo_top-right_1 if tags[5]
+    goto wallTo_top-right_1 if food[5]
+    mov 5 -> r2
+    goto wallBuild
+wallTo_top-right_1:
+wallAttack_top-right:
+    goto forage
+wall_right:
+    set-ne tags[3], r6 -> r0
+    goto wallFrom_right_0 if r0
+    mov 3 -> r1
+    goto wallDest_right
+wallFrom_right_0:
+    set-ne tags[6], r6 -> r0
+    goto wallFrom_right_1 if r0
+    mov 6 -> r1
+    goto wallDest_right
+wallFrom_right_1:
+    set-ne tags[0], r6 -> r0
+    goto wallFrom_right_2 if r0
+    mov 0 -> r1
+    goto wallDest_right
+wallFrom_right_2:
+    goto wallAttack_right
+wallDest_right:
+    goto wallTo_right_0 if tags[2]
+    goto wallTo_right_0 if food[2]
+    mov 2 -> r2
+    goto wallBuild
+wallTo_right_0:
+    goto wallTo_right_1 if tags[8]
+    goto wallTo_right_1 if food[8]
+    mov 8 -> r2
+    goto wallBuild
+wallTo_right_1:
+wallAttack_right:
+    goto forage
+wall_bottom-right:
+    set-ne tags[0], r6 -> r0
+    goto wallFrom_bottom-right_0 if r0
+    mov 0 -> r1
+    goto wallDest_bottom-right
+wallFrom_bottom-right_0:
+    set-ne tags[3], r6 -> r0
+    goto wallFrom_bottom-right_1 if r0
+    mov 3 -> r1
+    goto wallDest_bottom-right
+wallFrom_bottom-right_1:
+    set-ne tags[1], r6 -> r0
+    goto wallFrom_bottom-right_2 if r0
+    mov 1 -> r1
+    goto wallDest_bottom-right
+wallFrom_bottom-right_2:
+    goto wallAttack_bottom-right
+wallDest_bottom-right:
+    goto wallTo_bottom-right_0 if tags[5]
+    goto wallTo_bottom-right_0 if food[5]
+    mov 5 -> r2
+    goto wallBuild
+wallTo_bottom-right_0:
+    goto wallTo_bottom-right_1 if tags[7]
+    goto wallTo_bottom-right_1 if food[7]
+    mov 7 -> r2
+    goto wallBuild
+wallTo_bottom-right_1:
+wallAttack_bottom-right:
+    goto forage
+wall_bottom:
+    set-ne tags[1], r6 -> r0
+    goto wallFrom_bottom_0 if r0
+    mov 1 -> r1
+    goto wallDest_bottom
+wallFrom_bottom_0:
+    set-ne tags[0], r6 -> r0
+    goto wallFrom_bottom_1 if r0
+    mov 0 -> r1
+    goto wallDest_bottom
+wallFrom_bottom_1:
+    set-ne tags[2], r6 -> r0
+    goto wallFrom_bottom_2 if r0
+    mov 2 -> r1
+    goto wallDest_bottom
+wallFrom_bottom_2:
+    goto wallAttack_bottom
+wallDest_bottom:
+    goto wallTo_bottom_0 if tags[8]
+    goto wallTo_bottom_0 if food[8]
+    mov 8 -> r2
+    goto wallBuild
+wallTo_bottom_0:
+    goto wallTo_bottom_1 if tags[6]
+    goto wallTo_bottom_1 if food[6]
+    mov 6 -> r2
+    goto wallBuild
+wallTo_bottom_1:
+wallAttack_bottom:
+    goto forage
+wall_bottom-left:
+    set-ne tags[2], r6 -> r0
+    goto wallFrom_bottom-left_0 if r0
+    mov 2 -> r1
+    goto wallDest_bottom-left
+wallFrom_bottom-left_0:
+    set-ne tags[1], r6 -> r0
+    goto wallFrom_bottom-left_1 if r0
+    mov 1 -> r1
+    goto wallDest_bottom-left
+wallFrom_bottom-left_1:
+    set-ne tags[5], r6 -> r0
+    goto wallFrom_bottom-left_2 if r0
+    mov 5 -> r1
+    goto wallDest_bottom-left
+wallFrom_bottom-left_2:
+    goto wallAttack_bottom-left
+wallDest_bottom-left:
+    goto wallTo_bottom-left_0 if tags[7]
+    goto wallTo_bottom-left_0 if food[7]
+    mov 7 -> r2
+    goto wallBuild
+wallTo_bottom-left_0:
+    goto wallTo_bottom-left_1 if tags[3]
+    goto wallTo_bottom-left_1 if food[3]
+    mov 3 -> r2
+    goto wallBuild
+wallTo_bottom-left_1:
+wallAttack_bottom-left:
+    goto forage
+wall_left:
+    set-ne tags[5], r6 -> r0
+    goto wallFrom_left_0 if r0
+    mov 5 -> r1
+    goto wallDest_left
+wallFrom_left_0:
+    set-ne tags[2], r6 -> r0
+    goto wallFrom_left_1 if r0
+    mov 2 -> r1
+    goto wallDest_left
+wallFrom_left_1:
+    set-ne tags[8], r6 -> r0
+    goto wallFrom_left_2 if r0
+    mov 8 -> r1
+    goto wallDest_left
+wallFrom_left_2:
+    goto wallAttack_left
+wallDest_left:
+    goto wallTo_left_0 if tags[6]
+    goto wallTo_left_0 if food[6]
+    mov 6 -> r2
+    goto wallBuild
+wallTo_left_0:
+    goto wallTo_left_1 if tags[0]
+    goto wallTo_left_1 if food[0]
+    mov 0 -> r2
+    goto wallBuild
+wallTo_left_1:
+wallAttack_left:
+    goto forage
+wallBuild:
+    energy -> r0
+    set-g 1050, r0 -> r0
+    goto loop if r0
+    build r1, r2 ; wall
+    goto loop

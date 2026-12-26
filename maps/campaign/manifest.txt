@@ -1,0 +1,14 @@
+1|First Harvest|01.antmap|tutorial-1-v1|solo|-
+2|Broken Paths|02.antmap|tutorial-2-v1|solo|-
+3|Shifting Sands|03.antmap|tutorial-3-v1|solo|-
+4|Shared Cave|04.antmap|campaign-grazer-cave-v1|versus|grazer
+5|Desert Rival|05.antmap|campaign-grazer-desert-v1|versus|grazer
+6|Labyrinth|06.antmap|tutorial-6-v2|solo|-
+7|Rival Colony|07.antmap|campaign-bloodhounds-v1|versus|bloodhounds
+8|Moving Mountains|08.antmap|campaign-calibration-v3|versus|engineers
+9|Rival Colony|09.antmap|campaign-calibration-v4|versus|federation
+10|Labyrinth Vanguard|10.antmap|campaign-calibration-v3|versus|champion-3
+11|The Long Pursuit|11.antmap|campaign-calibration-v4|versus|champion-1
+12|Eyes in the Sand|12.antmap|campaign-calibration-v1|versus|watchers
+13|Rival Colony|13.antmap|campaign-calibration-v3|versus|champion-2
+14|Rival Colony|14.antmap|campaign-calibration-v2|versus|empire

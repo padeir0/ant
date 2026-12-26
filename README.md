@@ -1,0 +1,84 @@
+<!-- MIT License — Copyright 2025 Artur Iure Vianna Fernandes -->
+# Ant
+
+A compact, self-contained programmable-ant simulation. One C99 engine, two interfaces: a native machine-oriented CLI and a human browser editor. Eight current competitors, fourteen campaign levels, no archived colonies or duplicate JS simulation.
+
+## Build and play
+
+```sh
+./run
+# Open http://127.0.0.1:8080
+```
+
+Native build: POSIX, GCC/Clang, pthreads, libm. Node is needed for asset embedding, inspection, benchmarks and integration tests. For standalone browser play, activate Emscripten (emsdk) and run `./rebuild`, then open root `index.html`. The engine is embedded in web/engine.js; no runtime packages or server are required.
+
+**GitHub Pages:** set Settings → Pages → Source to GitHub Actions. The included workflow builds and verifies WebAssembly and deploys the complete static site on every push to main. For branch-root publishing instead, run `./rebuild`, force-add generated web/engine.js, and push. `make dist` also produces a self-contained dist/ directory. The current archive includes all sources and static assets; web/engine.js is generated, not prebuilt.
+
+```sh
+./ant check examples/starter examples/forager
+./ant match examples/starter examples/forager --maps maps/sand-gate.antmap --seeds demo --json run.json --timeline 100
+./ant tournament --rounds 10 --jobs 4 --report report.md --json results.json
+node tools/inspect.js standings results.json
+./ant campaign list
+./ant campaign describe 1
+./ant campaign run 1 examples/starter
+./ant campaign submit 1 examples/starter
+```
+
+Use `--seat 1` to reverse a match, `--cycles N` for a cap, `--set costs.move=5` for rules. `--maps` accepts CSV names `rich-cave,desert,maze` or fixed files. `--csv FILE` produces a row per match; `--json -` produces only JSON. `ant help` lists flags. Campaign grids, seeds and opponent order are original; the stage-26 opponents are ported and retuned. The default tournament uses the eight current colonies; Grazer is campaign-only.
+
+## Tune parameters
+
+Declare a shared, compile-time parameter in any class file:
+
+```asm
+.tune REFUEL 900 700 1100 100 ; name initial minimum maximum step
+set-l r0, REFUEL -> r1
+```
+
+```sh
+./ant tune colonies/champion-1 --map maps/campaign/11.antmap --seeds train-1,train-2 --out /tmp/champion-tuned
+./ant tune /tmp/champion-tuned --map maps/campaign/11.antmap --opponent colonies/champion-1 --seeds holdout --max-evals 1
+```
+
+Values are colony-wide constants on a finite grid (both INITIAL and MAX must align with MIN + k·STEP). The search is deterministic best-improvement coordinate ascent, with both seats and a frozen opponent for duels. It minimizes candidate faults, then maximizes win/draw points, then total energy share; solo maps instead score success, survival and depletion. Without --out it prints the best values only. With --out it creates a new colony directory, never overwrites input; --max-evals caps search without claiming a local maximum if not verified. Use a fresh seed set to test generalization. See [bench/tuning.md](bench/tuning.md).
+
+## Record and ask questions
+
+```sh
+./ant match examples/starter examples/forager --snap game.snap --every 1000 --debug
+./antquery game.snap info
+./antquery game.snap --cycle 1000 around 1
+./antquery game.snap --cycle 1250 --replay ant 1
+./antquery game.snap --cycle 1000 radius 1 5 --metric path
+./antquery game.snap track 1 energy
+./antquery game.snap profile --team 0
+./antquery game.snap energy 1
+./antquery game.snap visits 1
+./antquery game.snap history 1
+./antquery game.snap sand
+```
+
+Other queries: `ants [--team T] [--class C] [--awake|--coma]`, `ant ID`, `tile X Y`, `area ID D [--ants-block]`, `visible ID`, `diff C1 C2`, `events [ID]`, `visits --tile X Y`. Results are JSON (human-readable in any JSON formatter). `--limit N` bounds list output. Unstored cycle/state is an error unless `--replay` is supplied.
+
+Recording options: `--every N`, `--cycles-range A:B`, `--sections state,queues,debug`, `--ants id:1|team:0|class:worker`, `--history N`. With `--every 0` record inputs only. A record config file uses the same keys without dashes, e.g. `every = 1000`, `sections = state,queues,debug`, `ants = team:0`, passed via `--record-config FILE`. World and identity sections always complete. Debug events can be large; use a short range or filter. Use replay for data omitted by a filter.
+
+## Repository tour
+
+| Path | Purpose |
+|---|---|
+| src/antConfig.h, antAsm.h | rules, language, in-memory assembler |
+| src/antWorld.h, antMap.h, antSense.h | maps, neighbourhood and paths |
+| src/antEngine.h, antCampaign.h | VM, two-phase cycle, victory and campaign |
+| src/antSnap.h, antReport.h, antJson.h | binary codec, JSON reports and buffers |
+| src/antWeb.h | in-memory UI API used by native server and Wasm |
+| src/alloc/ | Linear and pool allocators; MIT license |
+| cmd/ | native file I/O, matches, tournaments, queries, server, Wasm bridge |
+| web/ | UI and map editing, no simulation |
+| maps/, colonies/ | eight current colonies, campaign grids and opponent |
+| tests/, bench/ | portable tests and external stage-26 comparison |
+| spec.md, history.md, tips.md | rules and condensed historical knowledge |
+
+`make test` runs strict compiler and integration tests; `ASAN_OPTIONS=detect_leaks=0 make test` only if leak sanitizer is unsupported. `node tests/ui.js` requires Playwright and a usable Chromium (override CHROMIUM). `make wasm && node tests/wasm.js` compares frames with native. `bench/compare.sh PATH-TO-ANT-GAME` compares stage-26 JS to C using temporary converted colonies.
+
+See [vibe-readme.md](vibe-readme.md) for AI workflows and [migration-report.md](migration-report.md) for validation and limitations.

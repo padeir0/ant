@@ -1,0 +1,11 @@
+antmap 1
+name: rich-scaling
+cycles: 8000
+food a 1400
+map:
+............
+.0aaaaaaaa..
+..aaaaaaaa..
+..aaaaaaaa..
+..aaaaaaaa1.
+............

@@ -1,0 +1,20 @@
+.class queen
+.size 16000
+.memory 0
+
+mov 9 -> r6
+mov 0 -> r5
+mov 15900 -> r4
+loop:
+energy -> r0
+set-l r0, r4 -> r1
+set-g food[4], r5 -> r2
+mul r1, r2 -> r1
+goto eat if r1
+rand r6 -> r3
+set-e r3, r5 -> r1
+move r3
+    goto loop
+eat:
+harvest
+    goto loop

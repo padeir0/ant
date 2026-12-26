@@ -1,0 +1,458 @@
+.class governor
+.size 4500
+.memory 16
+; Generated policy: zero-fee tests and bounded local exploration.
+    mov 4460 -> r4
+    mov 0 -> r3
+    mov ENEMY -> r2
+loop:
+    energy -> r1
+    set-g r4, r1 -> r0
+    goto hungry if r0
+    goto combat
+hungry:
+    set-ge food[4], 6 -> r0
+    goto eat if r0
+    goto combat
+eat:
+    harvest
+    energy -> r1
+    set-g r4, r1 -> r0
+    goto more if r0
+    goto combat
+more:
+    set-ge food[4], 6 -> r0
+    goto eat if r0
+combat:
+    set-e tags[0], r2 -> r0
+    goto pressure_top-left if r0
+    set-e tags[1], r2 -> r0
+    goto pressure_top if r0
+    set-e tags[2], r2 -> r0
+    goto pressure_top-right if r0
+    set-e tags[3], r2 -> r0
+    goto pressure_left if r0
+    set-e tags[5], r2 -> r0
+    goto pressure_right if r0
+    set-e tags[6], r2 -> r0
+    goto pressure_bottom-left if r0
+    set-e tags[7], r2 -> r0
+    goto pressure_bottom if r0
+    set-e tags[8], r2 -> r0
+    goto pressure_bottom-right if r0
+    energy -> r1
+    set-g r1, 2211 -> r0
+    goto birth if r0
+    goto aid_or_seek
+birth:
+    goto site_next0 if tags[0]
+    mov 0 -> r5
+    goto role
+site_next0:
+    goto site_next1 if tags[1]
+    mov 1 -> r5
+    goto role
+site_next1:
+    goto site_next2 if tags[2]
+    mov 2 -> r5
+    goto role
+site_next2:
+    goto site_next3 if tags[3]
+    mov 3 -> r5
+    goto role
+site_next3:
+    goto site_next4 if tags[5]
+    mov 5 -> r5
+    goto role
+site_next4:
+    goto site_next5 if tags[6]
+    mov 6 -> r5
+    goto role
+site_next5:
+    goto site_next6 if tags[7]
+    mov 7 -> r5
+    goto role
+site_next6:
+    goto site_next7 if tags[8]
+    mov 8 -> r5
+    goto role
+site_next7:
+    goto aid_or_seek
+role:
+    sub r6, 0 -> r0
+    goto role_next0 if r0
+    set-g r1, 4374 -> r0
+    goto hatch0 if r0
+    mov 1 -> r6
+    goto fallback
+hatch0:
+    mov SAND -> r0
+    set-ne tags[0], r0 -> r2
+    goto sand_next0_0 if r2
+    goto builder_ready0
+sand_next0_0:
+    set-ne tags[1], r0 -> r2
+    goto sand_next0_1 if r2
+    goto builder_ready0
+sand_next0_1:
+    set-ne tags[2], r0 -> r2
+    goto sand_next0_2 if r2
+    goto builder_ready0
+sand_next0_2:
+    set-ne tags[3], r0 -> r2
+    goto sand_next0_3 if r2
+    goto builder_ready0
+sand_next0_3:
+    set-ne tags[5], r0 -> r2
+    goto sand_next0_4 if r2
+    goto builder_ready0
+sand_next0_4:
+    set-ne tags[6], r0 -> r2
+    goto sand_next0_5 if r2
+    goto builder_ready0
+sand_next0_5:
+    set-ne tags[7], r0 -> r2
+    goto sand_next0_6 if r2
+    goto builder_ready0
+sand_next0_6:
+    set-ne tags[8], r0 -> r2
+    goto sand_next0_7 if r2
+    goto builder_ready0
+sand_next0_7:
+    mov ENEMY -> r2
+    mov 1 -> r6
+    goto fallback
+builder_ready0:
+    mov ENEMY -> r2
+    spawn builder, r5
+    mov 1 -> r6
+    goto loop if food[4]
+    goto aid_or_seek
+role_next0:
+    sub r6, 1 -> r0
+    goto role_next1 if r0
+    set-g r1, 3154 -> r0
+    goto hatch1 if r0
+    mov 2 -> r6
+    goto fallback
+hatch1:
+    spawn worker, r5
+    mov 2 -> r6
+    goto loop if food[4]
+    goto aid_or_seek
+role_next1:
+    sub r6, 2 -> r0
+    goto role_next2 if r0
+    set-g r1, 2211 -> r0
+    goto hatch2 if r0
+    mov 3 -> r6
+    goto fallback
+hatch2:
+    spawn scout, r5
+    mov 3 -> r6
+    goto loop if food[4]
+    goto aid_or_seek
+role_next2:
+    sub r6, 3 -> r0
+    goto role_next3 if r0
+    set-g r1, 3154 -> r0
+    goto hatch3 if r0
+    mov 4 -> r6
+    goto fallback
+hatch3:
+    spawn worker, r5
+    mov 4 -> r6
+    goto loop if food[4]
+    goto aid_or_seek
+role_next3:
+    sub r6, 4 -> r0
+    goto role_next4 if r0
+    set-g r1, 3907 -> r0
+    goto hatch4 if r0
+    mov 5 -> r6
+    goto fallback
+hatch4:
+    spawn legionary, r5
+    mov 5 -> r6
+    goto loop if food[4]
+    goto aid_or_seek
+role_next4:
+    sub r6, 5 -> r0
+    goto role_next5 if r0
+    set-g r1, 3154 -> r0
+    goto hatch5 if r0
+    mov 6 -> r6
+    goto fallback
+hatch5:
+    spawn worker, r5
+    mov 6 -> r6
+    goto loop if food[4]
+    goto aid_or_seek
+role_next5:
+    sub r6, 6 -> r0
+    goto role_next6 if r0
+    set-g r1, 2211 -> r0
+    goto hatch6 if r0
+    mov 0 -> r6
+    goto fallback
+hatch6:
+    spawn scout, r5
+    mov 0 -> r6
+    goto loop if food[4]
+    goto aid_or_seek
+role_next6:
+    mov 0 -> r6
+fallback:
+    set-g r1, 2211 -> r0
+    goto fallback_birth if r0
+    goto aid_or_seek
+fallback_birth:
+    spawn scout, r5
+    goto loop if food[4]
+aid_or_seek:
+    energy -> r1
+    set-g 1700, r1 -> r0
+    goto ask if r0
+    goto after_ask
+ask:
+    send 32768
+after_ask:
+seek:
+    energy -> r1
+    set-g r4, r1 -> r0
+    goto food_scan if r0
+    goto food_scan
+food_scan:
+    mov 12 -> r1
+    mov 4 -> r5
+    goto best_next0 if tags[0]
+    set-le food[0], r1 -> r0
+    goto best_next0 if r0
+    mov food[0] -> r1
+    mov 0 -> r5
+best_next0:
+    goto best_next1 if tags[1]
+    set-le food[1], r1 -> r0
+    goto best_next1 if r0
+    mov food[1] -> r1
+    mov 1 -> r5
+best_next1:
+    goto best_next2 if tags[2]
+    set-le food[2], r1 -> r0
+    goto best_next2 if r0
+    mov food[2] -> r1
+    mov 2 -> r5
+best_next2:
+    goto best_next3 if tags[3]
+    set-le food[3], r1 -> r0
+    goto best_next3 if r0
+    mov food[3] -> r1
+    mov 3 -> r5
+best_next3:
+    goto best_next4 if tags[5]
+    set-le food[5], r1 -> r0
+    goto best_next4 if r0
+    mov food[5] -> r1
+    mov 5 -> r5
+best_next4:
+    goto best_next5 if tags[6]
+    set-le food[6], r1 -> r0
+    goto best_next5 if r0
+    mov food[6] -> r1
+    mov 6 -> r5
+best_next5:
+    goto best_next6 if tags[7]
+    set-le food[7], r1 -> r0
+    goto best_next6 if r0
+    mov food[7] -> r1
+    mov 7 -> r5
+best_next6:
+    goto best_next7 if tags[8]
+    set-le food[8], r1 -> r0
+    goto best_next7 if r0
+    mov food[8] -> r1
+    mov 8 -> r5
+best_next7:
+    set-ne r5, 4 -> r0
+    goto best_move if r0
+food_next7:
+    goto roam
+best_move:
+    move r5
+    goto loop
+fast_roam:
+    rand 8 -> r5
+    set-ge r5, 4 -> r0
+    add r5, r0 -> r5
+fast_stride:
+    goto nav_fast
+roam:
+    position -> r0, r1
+    mov 128 -> r5
+    mul r1, r5 -> r1
+    add r0, r1 -> r1
+    add r1, 1 -> r1
+    mov 15 -> r5
+    mod r1, r5 -> r0
+    sub r1, [r0] -> r5
+    mov r1 -> [r0]
+    goto remembered if r5
+    goto random
+remembered:
+    mov [15] -> r5
+    goto decode if r5
+random:
+    rand 8 -> r5
+    set-ge r5, 4 -> r0
+    add r5, r0 -> r5
+heading:
+    add r5, 1 -> r5
+    mov r5 -> [15]
+decode:
+    sub r5, 1 -> r5
+stride:
+    mov 32 -> r4
+    goto nav_start
+nav_fast:
+    mov 48 -> r4
+nav_start:
+    energy -> r0
+    set-le r0, 73 -> r0
+    goto nav_done if r0
+    energy -> r0
+    sub r0, 68 -> r0
+    div r0, 6 -> r0
+    floor r0 -> r0
+    clamp r0, 1, r4 -> r4
+    set-ge r5, 5 -> r0
+    goto nav_dispatch_5 if r0
+    set-ge r5, 2 -> r0
+    goto nav_dispatch_2 if r0
+    set-ge r5, 1 -> r0
+    goto nav_dispatch_1 if r0
+    goto nav_0
+nav_dispatch_1:
+    goto nav_1
+nav_dispatch_2:
+    set-ge r5, 3 -> r0
+    goto nav_dispatch_3 if r0
+    goto nav_2
+nav_dispatch_3:
+    goto nav_3
+nav_dispatch_5:
+    set-ge r5, 7 -> r0
+    goto nav_dispatch_7 if r0
+    set-ge r5, 6 -> r0
+    goto nav_dispatch_6 if r0
+    goto nav_5
+nav_dispatch_6:
+    goto nav_6
+nav_dispatch_7:
+    set-ge r5, 8 -> r0
+    goto nav_dispatch_8 if r0
+    goto nav_7
+nav_dispatch_8:
+    goto nav_8
+nav_0:
+    goto nav_done if tags[0]
+    move top-left
+    goto nav_done if food[4]
+    sub r4, 1 -> r4
+    goto nav_0 if r4
+    goto nav_done
+nav_1:
+    goto nav_done if tags[1]
+    move top
+    goto nav_done if food[4]
+    sub r4, 1 -> r4
+    goto nav_1 if r4
+    goto nav_done
+nav_2:
+    goto nav_done if tags[2]
+    move top-right
+    goto nav_done if food[4]
+    sub r4, 1 -> r4
+    goto nav_2 if r4
+    goto nav_done
+nav_5:
+    goto nav_done if tags[5]
+    move right
+    goto nav_done if food[4]
+    sub r4, 1 -> r4
+    goto nav_5 if r4
+    goto nav_done
+nav_8:
+    goto nav_done if tags[8]
+    move bottom-right
+    goto nav_done if food[4]
+    sub r4, 1 -> r4
+    goto nav_8 if r4
+    goto nav_done
+nav_7:
+    goto nav_done if tags[7]
+    move bottom
+    goto nav_done if food[4]
+    sub r4, 1 -> r4
+    goto nav_7 if r4
+    goto nav_done
+nav_6:
+    goto nav_done if tags[6]
+    move bottom-left
+    goto nav_done if food[4]
+    sub r4, 1 -> r4
+    goto nav_6 if r4
+    goto nav_done
+nav_3:
+    goto nav_done if tags[3]
+    move left
+    goto nav_done if food[4]
+    sub r4, 1 -> r4
+    goto nav_3 if r4
+    goto nav_done
+nav_done:
+    mov ENEMY -> r2
+    mov 0 -> r3
+    mov 4460 -> r4
+    goto loop
+fight:
+    goto combat
+pressure_top-left:
+    attack top-left
+    set-e tags[0], r2 -> r0
+    goto pressure_top-left if r0
+    goto loop
+pressure_top:
+    attack top
+    set-e tags[1], r2 -> r0
+    goto pressure_top if r0
+    goto loop
+pressure_top-right:
+    attack top-right
+    set-e tags[2], r2 -> r0
+    goto pressure_top-right if r0
+    goto loop
+pressure_right:
+    attack right
+    set-e tags[5], r2 -> r0
+    goto pressure_right if r0
+    goto loop
+pressure_bottom-right:
+    attack bottom-right
+    set-e tags[8], r2 -> r0
+    goto pressure_bottom-right if r0
+    goto loop
+pressure_bottom:
+    attack bottom
+    set-e tags[7], r2 -> r0
+    goto pressure_bottom if r0
+    goto loop
+pressure_bottom-left:
+    attack bottom-left
+    set-e tags[6], r2 -> r0
+    goto pressure_bottom-left if r0
+    goto loop
+pressure_left:
+    attack left
+    set-e tags[3], r2 -> r0
+    goto pressure_left if r0
+    goto loop

@@ -1,0 +1,10 @@
+; MIT License — Copyright 2025 Artur Iure Vianna Fernandes
+.class worker
+.size 450
+.memory 0
+loop:
+    harvest
+    rand 9 -> r1
+    attack r1
+    move r1
+    goto loop

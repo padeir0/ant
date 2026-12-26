@@ -1,0 +1,10 @@
+{
+  "id": "watchers",
+  "name": "Watchers",
+  "queen": "queen",
+  "files": [
+    "queen.ant",
+    "worker.ant",
+    "coordinator.ant"
+  ]
+}

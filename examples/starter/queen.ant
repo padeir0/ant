@@ -1,0 +1,17 @@
+; MIT License — Copyright 2025 Artur Iure Vianna Fernandes
+.class queen
+.size 16000
+.memory 0
+loop:
+    harvest
+    energy -> r0
+    set-g r0, 4000 -> r1
+    goto hatch if r1
+    goto roam
+hatch:
+    rand 9 -> r2
+    spawn worker, r2
+roam:
+    rand 9 -> r2
+    move r2
+    goto loop

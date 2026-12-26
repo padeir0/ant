@@ -1,0 +1,37 @@
+<!-- MIT License — Copyright 2025 Artur Iure Vianna Fernandes -->
+# Ant — AI working manual
+
+Read this file first, then the relevant sections of [spec.md](spec.md) and [styleguide.md](styleguide.md). Ant is a deterministic C99 simulation for programming colonies in assembly; there is no second JS engine. Keep the repository small: do not feed generated web/assets.js, web/engine.js, snapshots, Git objects, or full tournament JSON into the model. Query the results instead.
+
+## Build and locate code
+
+- `make` builds `ant` (CLI and local server) and `antquery` (snapshot inspection).
+- `./run` starts the native editor; `./rebuild` regenerates browser assets and embedded WebAssembly (requires Emscripten and Node).
+- `src/antConfig.h`: rules/opcodes; `antAsm.h`: assembler; `antEngine.h`: VM and cycle; `antWorld.h`, `antSense.h`, `antMap.h`: world.
+- `cmd/ant.c`: matches/tournaments; `antTune.h`: parameter search; `antquery.c`: snapshot queries; `src/antWeb.h`: shared frontend bridge.
+- `colonies/`: eight stage-26 competitors; each manifest lists ordered classes and starting class. `maps/campaign/`: fourteen original boards, seeds and opponents. Grazer is campaign-only.
+- `examples/`: small readable starter policies. Use these to learn syntax, not as performance baselines.
+
+## Develop and evaluate a colony
+
+1. Copy a colony to an independent directory and give it a unique manifest ID for match/tournament comparisons. Read its queen and relevant worker(s); do not change rules to improve a colony.
+2. `./ant check PATH` catches language errors and reports class sizes and spawn costs. Use `mov` for register, array and private-memory operands; no load/store. Each instruction consumes a cycle even when free. Large programs raise spawn cost.
+3. Run a controlled match:
+   `./ant match A B --maps maps/open-harvest.antmap --seeds probe --seat 0 --json -`.
+   Reverse the seat with `--seat 1`. Use `--cycles N` for quick probes; verify with full map durations. Results include per-team fees, faults, births and energy.
+4. Diagnose failure rather than guessing:
+   `./ant match A B --maps maze --seeds probe --snap /tmp/game.snap --every 500 --debug --cycles-range 0:5000`.
+   `./antquery /tmp/game.snap info`; `./antquery /tmp/game.snap --cycle 1000 around 1`; `./antquery /tmp/game.snap profile --team 0`.
+   Use `--replay` for unstored cycles. Other useful queries: ant, tile, track, history, visible, events, diff, radius, visits, energy.
+5. Use tunables for policy constants (global to a colony, no VM cost):
+   `.tune REFUEL 900 700 1100 100`; then `set-l r0, REFUEL -> r1` in any class.
+   `./ant tune A --map maps/campaign/08.antmap --opponent B --seeds train-1,train-2 --out /tmp/tuned`.
+   Without --out, scores are reported without writing files. With no opponent, the original input is frozen as the opponent on duel maps; solo maps optimize survival/depletion. Search changes one grid step at a time, prefers fewer faults, then points, then energy share (solo: survival and depletion). Stop at a local maximum or explicit --max-evals. A local maximum is not a global maximum; avoid overfitting.
+6. Test held-out seeds, both seats and different maps:
+   `./ant tournament --maps rich-cave,desert,maze --seeds holdout-1,holdout-2 --jobs 4 --report /tmp/report.md --json /tmp/results.json`.
+   `node tools/inspect.js standings /tmp/results.json`. With no explicit paths the tournament uses the eight roster directories. Never tune on the holdout you use to report final strength.
+7. Campaign: `./ant campaign list`, `./ant campaign describe N`, `./ant campaign run N PATH` (does not change progress); `submit` enforces unlocking. Solo levels need 50% depletion and survival. Duel levels need a victory without faults. Queen size must be 16000.
+
+## Engine changes
+
+Use the header-only C namespaces and allocators, avoid new global state in src, avoid per-cycle allocation, maintain deterministic observations and commit order. Run `make test` (GCC/Clang matrix, core, integration and tuner). When changing engine or browser code also run `./rebuild && node tests/wasm.js`; GitHub Pages builds from the same source. Test behavior on an isolated copy before modifying the primary roster. See [bench/tuning.md](bench/tuning.md) for MVP calibration evidence.

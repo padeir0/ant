@@ -1,0 +1,10 @@
+antmap 1
+name: open-harvest
+cycles: 8000
+food a 1000
+map:
+........
+.0aaaa..
+..aaaa..
+..aaaa1.
+........

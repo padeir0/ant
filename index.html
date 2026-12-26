@@ -1,0 +1,69 @@
+<!doctype html>
+<!-- MIT License — Copyright 2025 Artur Iure Vianna Fernandes -->
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Ant</title><link rel="stylesheet" href="web/style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><span class="brandmark">A</span><strong>Ant</strong></div>
+  <nav aria-label="Mode"><button id="sandboxMode" class="active">Sandbox</button><button id="campaignMode">Campaign</button><button id="mapMode">Maps</button></nav>
+  <div class="spacer"></div><span id="backend" class="status">Connecting</span>
+  <button id="ref">Reference</button><button id="mobileView">Board</button>
+</header>
+<main id="workspace">
+  <section id="editorPanel">
+    <div id="colonyControls" class="toolbar">
+      <label>Colony <select id="colony"></select></label>
+      <label>Against <select id="opponent"></select></label>
+      <label id="levelLabel" hidden>Level <select id="level"></select></label>
+      <button id="newColony">New</button><button id="importColony">Import</button>
+      <button id="saveColony">Save</button><button id="exportColony">Export</button>
+      <input type="file" id="files" multiple accept=".ant,.json" hidden>
+    </div>
+    <div id="mapControls" class="toolbar" hidden>
+      <label>Map <input id="mapName" value="custom.antmap" size="16"></label>
+      <label>Paint <select id="paint"><option value=".">Ground</option><option value="#">Rock</option><option value="%">Sand</option><option value="0">Start A</option><option value="1">Start B</option><option value="food">Food</option></select></label>
+      <label>Food <input id="foodAmount" type="number" min="0" value="500"></label>
+      <label>W <input id="mapWidth" type="number" min="2" max="96" value="16"></label><label>H <input id="mapHeight" type="number" min="2" max="96" value="16"></label>
+      <button id="resizeMap">Resize</button><label><input id="mirror" type="checkbox"> Mirror</label>
+      <button id="saveMap">Save</button><button id="exportMap">Export</button><button id="importMap">Import</button>
+      <input id="mapFile" type="file" accept=".antmap" hidden>
+    </div>
+    <div class="filebar" id="filebar">
+      <div id="tabs" role="tablist"></div><button id="addClass" title="Add class">+</button>
+      <button id="removeClass" title="Remove selected class">−</button>
+      <label>Start <select id="queen"></select></label>
+      <button id="validate">Check</button>
+    </div>
+    <div id="codeArea" class="code-area">
+      <pre id="gutter" aria-hidden="true">1</pre><div class="editing"><pre id="highlight" aria-hidden="true"></pre>
+      <textarea id="code" aria-label="Ant assembly editor" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea></div>
+    </div>
+    <div class="editor-footer"><span id="diagnostic" role="status">Edit a class, then check or run.</span><span id="fileInfo"></span></div>
+  </section>
+  <div id="splitter" role="separator" aria-label="Resize editor" aria-orientation="vertical" tabindex="0"><span></span></div>
+  <section id="arenaPanel">
+    <div class="toolbar arena-controls">
+      <label>Map <select id="map"></select></label><label>Seed <input id="seed" value="arena-1" size="12"></label>
+      <label>Cycles <input id="cycles" type="number" min="1" max="1000000" placeholder="Default"></label>
+      <button id="rules">Rules</button>
+    </div>
+    <div class="playbar">
+      <button id="run" class="primary">Run</button><button id="pause">Pause</button><button id="step">Step</button><button id="reset">Reset</button>
+      <label>Speed <select id="speed"><option>1</option><option>10</option><option selected>100</option><option>500</option><option>1000</option></select></label>
+      <button id="fit" title="Fit board">Fit</button>
+      <div class="spacer"></div><span id="cycle">Cycle 0</span>
+    </div>
+    <div id="boardWrap"><canvas id="board" aria-label="Simulation board"></canvas><div id="emptyBoard">Run a colony to view its arena.</div></div>
+    <div id="stats"><div class="team-a"><span>A</span><strong id="aEnergy">—</strong><small id="aAnts">Ants</small></div><div class="team-b"><span>B</span><strong id="bEnergy">—</strong><small id="bAnts">Ants</small></div><button id="statsMore">Stats</button><button id="downloadReport">JSON</button></div>
+    <details id="inspector"><summary>Ant inspector</summary><pre id="antDetails">Select an ant on the board.</pre></details>
+  </section>
+</main>
+<dialog id="reference"><div class="dialog-head"><h2>Assembly reference</h2><button data-close>Close</button></div><div id="referenceBody"></div></dialog>
+<dialog id="ruleDialog"><div class="dialog-head"><h2>Rule overrides</h2><button data-close>Done</button></div><p>One <code>key=value</code> per line; empty uses map defaults.</p><textarea id="ruleText" spellcheck="false" placeholder="costs.move=5&#10;limits.maxAnts=128"></textarea></dialog>
+<dialog id="statDialog"><div class="dialog-head"><h2>Simulation statistics</h2><button data-close>Close</button></div><pre id="statBody"></pre></dialog>
+<script src="web/app.js"></script>
+</body>
+</html>

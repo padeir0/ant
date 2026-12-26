@@ -1,0 +1,19 @@
+// MIT License — Copyright 2025 Artur Iure Vianna Fernandes
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),cp=require('node:child_process'),vm=require('node:vm');
+const ctx={window:{}};vm.runInNewContext(fs.readFileSync('web/assets.js','utf8'),ctx);
+const staticAssets=JSON.parse(JSON.stringify(ctx.window.ANT_ASSETS));
+const port=18083, server=cp.spawn('./ant',['serve','--port',String(port)],{stdio:['ignore','pipe','inherit']});
+(async()=>{try{
+ await new Promise((resolve,reject)=>{server.stdout.once('data',resolve);server.once('error',reject);server.once('exit',()=>reject(Error('server exited')));});
+ const url='http://127.0.0.1:'+port;
+ const get=async path=>{const r=await fetch(url+path);assert.equal(r.status,200);return r;};
+ const html=await (await get('/')).text();assert.match(html,/web\/app\.js/);assert.match(html,/web\/style\.css/);
+ for(const path of ['/web/app.js','/web/style.css','/web/assets.js']) await get(path);
+ const native=await (await get('/api/assets')).json();
+ assert.deepEqual(native,staticAssets);
+ assert.equal(fs.readdirSync('colonies').length,8);
+ assert.equal(Object.keys(native.colonies).length,11);
+ for(const line of native.campaign.trim().split('\n')) {const p=line.split('|');assert(native.maps['campaign/'+p[2]]);if(p[4]==='versus')assert(native.colonies[p[5]]);}
+ console.log('root page, assets and campaign references passed');
+}finally{server.kill();}})().catch(e=>{console.error(e);server.kill();process.exitCode=1;});

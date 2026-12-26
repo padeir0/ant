@@ -1,0 +1,12 @@
+{
+  "id": "empire",
+  "name": "Empire",
+  "queen": "queen",
+  "files": [
+    "queen.ant",
+    "worker.ant",
+    "scout.ant",
+    "legionary.ant",
+    "governor.ant"
+  ]
+}

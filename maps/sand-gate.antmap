@@ -1,0 +1,10 @@
+antmap 1
+name: sand-gate
+cycles: 8000
+food a 120
+food b 1400
+map:
+########
+#0.a%..#
+#..a%b1#
+########

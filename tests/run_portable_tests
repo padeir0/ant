@@ -1,0 +1,22 @@
+#!/bin/sh
+# MIT License — Copyright 2025 Artur Iure Vianna Fernandes
+set -eu
+cd "$(dirname "$0")/.."
+tmp=$(mktemp -d);trap 'rm -rf "$tmp"' EXIT
+for cc in gcc clang; do
+  if ! command -v "$cc" >/dev/null; then echo "SKIP $cc: compiler not installed"; continue; fi
+  for std in c99 c17; do
+    for opt in O0 O2; do
+      echo "$cc $std $opt"
+      flags="-std=$std -$opt -Wall -Wextra -Werror -pedantic -Wconversion -Wstrict-prototypes -ffp-contract=off"
+      "$cc" $flags tests/core_test.c -lm -o "$tmp/core"
+      "$cc" $flags -pthread cmd/ant.c -lm -o "$tmp/ant"
+      "$cc" $flags cmd/antquery.c -lm -o "$tmp/antquery"
+      "$tmp/core"
+    done
+  done
+done
+if command -v gcc >/dev/null; then
+  gcc -std=c99 -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie tests/core_test.c -lm -o "$tmp/san"
+  ASAN_OPTIONS=${ASAN_OPTIONS:-detect_leaks=1} "$tmp/san"
+fi

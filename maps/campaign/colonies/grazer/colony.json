@@ -1,0 +1,8 @@
+{
+  "id": "grazer",
+  "name": "Grazer",
+  "queen": "queen",
+  "files": [
+    "queen.ant"
+  ]
+}

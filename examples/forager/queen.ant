@@ -1,0 +1,36 @@
+; MIT License — Copyright 2025 Artur Iure Vianna Fernandes
+.class queen
+.size 16000
+.memory 0
+loop:
+    total-energy -> r0
+    goto scan if r0
+    rand 9 -> r1
+    move r1
+    goto loop
+scan:
+    mov 0 -> r1
+    mov 4 -> r2
+    mov food[4] -> r3
+next:
+    set-g food[r1], r3 -> r4
+    set-e tags[r1], GROUND -> r5
+    mul r4, r5 -> r4
+    goto select if r4
+    goto advance
+select:
+    mov r1 -> r2
+    mov food[r1] -> r3
+advance:
+    add 1, r1 -> r1
+    set-l r1, 9 -> r4
+    goto next if r4
+    move r2
+    harvest
+    enemy-count -> r0
+    goto defend if r0
+    goto loop
+defend:
+    rand 9 -> r1
+    attack r1
+    goto loop

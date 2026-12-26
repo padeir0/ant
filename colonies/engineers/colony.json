@@ -1,0 +1,13 @@
+{
+  "id": "engineers",
+  "name": "Engineers",
+  "queen": "queen",
+  "files": [
+    "queen.ant",
+    "worker.ant",
+    "scout.ant",
+    "legionary.ant",
+    "builder.ant",
+    "governor.ant"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": "federation",
+  "name": "Federation",
+  "queen": "queen",
+  "files": [
+    "queen.ant",
+    "worker.ant",
+    "scout.ant",
+    "defender.ant",
+    "sub-queen.ant"
+  ]
+}
