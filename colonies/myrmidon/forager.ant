@@ -1,0 +1,144 @@
+; MIT License — Copyright 2025 Artur Iure Vianna Fernandes
+.class forager
+.size 3000
+.memory 0
+; Store surplus energy, reclaim nearby food when depleted, and defend against enemies.
+
+; Prioritize adjacent threats; otherwise gather surplus and expand.
+loop:
+    enemy-count -> r0
+    goto combat if r0
+    energy -> r1
+    set-ge r1, 2950 -> r0
+    goto park if r0
+    set-g food[4], 8 -> r0
+    goto eat if r0
+    mov 8 -> r1
+    mov 4 -> r3
+    goto next0 if tags[0]
+    set-le food[0], r1 -> r0
+    goto next0 if r0
+    mov food[0] -> r1
+    mov 0 -> r3
+next0:
+    goto next1 if tags[1]
+    set-le food[1], r1 -> r0
+    goto next1 if r0
+    mov food[1] -> r1
+    mov 1 -> r3
+next1:
+    goto next2 if tags[2]
+    set-le food[2], r1 -> r0
+    goto next2 if r0
+    mov food[2] -> r1
+    mov 2 -> r3
+next2:
+    goto next3 if tags[3]
+    set-le food[3], r1 -> r0
+    goto next3 if r0
+    mov food[3] -> r1
+    mov 3 -> r3
+next3:
+    goto next5 if tags[5]
+    set-le food[5], r1 -> r0
+    goto next5 if r0
+    mov food[5] -> r1
+    mov 5 -> r3
+next5:
+    goto next6 if tags[6]
+    set-le food[6], r1 -> r0
+    goto next6 if r0
+    mov food[6] -> r1
+    mov 6 -> r3
+next6:
+    goto next7 if tags[7]
+    set-le food[7], r1 -> r0
+    goto next7 if r0
+    mov food[7] -> r1
+    mov 7 -> r3
+next7:
+    goto next8 if tags[8]
+    set-le food[8], r1 -> r0
+    goto next8 if r0
+    mov food[8] -> r1
+    mov 8 -> r3
+next8:
+    set-e r3, 4 -> r0
+    goto park if r0
+    move r3
+    goto loop
+eat:
+    harvest
+    goto loop
+
+; Retain surplus at zero ongoing energy cost; keep monitoring threats.
+park:
+    goto loop
+
+; Select an adjacent enemy, then pressure it with two attacks per observation.
+combat:
+    set-e tags[0], ENEMY -> r0
+    goto hit0 if r0
+    set-e tags[1], ENEMY -> r0
+    goto hit1 if r0
+    set-e tags[2], ENEMY -> r0
+    goto hit2 if r0
+    set-e tags[3], ENEMY -> r0
+    goto hit3 if r0
+    set-e tags[5], ENEMY -> r0
+    goto hit5 if r0
+    set-e tags[6], ENEMY -> r0
+    goto hit6 if r0
+    set-e tags[7], ENEMY -> r0
+    goto hit7 if r0
+    set-e tags[8], ENEMY -> r0
+    goto hit8 if r0
+    goto loop
+hit0:
+    attack 0
+    attack 0
+    set-e tags[0], ENEMY -> r0
+    goto hit0 if r0
+    goto loop
+hit1:
+    attack 1
+    attack 1
+    set-e tags[1], ENEMY -> r0
+    goto hit1 if r0
+    goto loop
+hit2:
+    attack 2
+    attack 2
+    set-e tags[2], ENEMY -> r0
+    goto hit2 if r0
+    goto loop
+hit3:
+    attack 3
+    attack 3
+    set-e tags[3], ENEMY -> r0
+    goto hit3 if r0
+    goto loop
+hit5:
+    attack 5
+    attack 5
+    set-e tags[5], ENEMY -> r0
+    goto hit5 if r0
+    goto loop
+hit6:
+    attack 6
+    attack 6
+    set-e tags[6], ENEMY -> r0
+    goto hit6 if r0
+    goto loop
+hit7:
+    attack 7
+    attack 7
+    set-e tags[7], ENEMY -> r0
+    goto hit7 if r0
+    goto loop
+hit8:
+    attack 8
+    attack 8
+    set-e tags[8], ENEMY -> r0
+    goto hit8 if r0
+    goto loop

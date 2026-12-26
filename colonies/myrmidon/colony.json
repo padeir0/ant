@@ -1,0 +1,10 @@
+{
+  "id": "myrmidon",
+  "name": "Myrmidon",
+  "queen": "queen",
+  "files": [
+    "queen.ant",
+    "colonist.ant",
+    "forager.ant"
+  ]
+}
