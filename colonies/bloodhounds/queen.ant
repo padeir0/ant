@@ -1,7 +1,7 @@
 .class queen
-.size 16000
-.memory 12
-.eyesight 0
+.size 15336
+.memory 14
+.radius 1
 .tune TUNE_ESCAPE_ENERGY 10000 9000 11000 1000
 .tune TUNE_SCOUT_RESERVE 11786 10786 12786 1000
 .tune TUNE_FEED_RESERVE 4020 3520 4520 500
@@ -26,21 +26,21 @@ heartbeat:
     send [0]
     goto defend
 defend:
-    set-e tags[0], ENEMY -> r0
+    set-e tags[-1, -1], ENEMY -> r0
     goto danger0 if r0
-    set-e tags[1], ENEMY -> r0
+    set-e tags[0, -1], ENEMY -> r0
     goto danger1 if r0
-    set-e tags[2], ENEMY -> r0
+    set-e tags[1, -1], ENEMY -> r0
     goto danger2 if r0
-    set-e tags[3], ENEMY -> r0
+    set-e tags[-1, 0], ENEMY -> r0
     goto danger3 if r0
-    set-e tags[5], ENEMY -> r0
+    set-e tags[1, 0], ENEMY -> r0
     goto danger5 if r0
-    set-e tags[6], ENEMY -> r0
+    set-e tags[-1, 1], ENEMY -> r0
     goto danger6 if r0
-    set-e tags[7], ENEMY -> r0
+    set-e tags[0, 1], ENEMY -> r0
     goto danger7 if r0
-    set-e tags[8], ENEMY -> r0
+    set-e tags[1, 1], ENEMY -> r0
     goto danger8 if r0
     goto eat_check
 danger0:
@@ -92,28 +92,28 @@ danger8:
     mov 0 -> r5
     goto escape
 emergency0:
-    attack 0
+    attack -1, -1
     goto main
 emergency1:
-    attack 1
+    attack 0, -1
     goto main
 emergency2:
-    attack 2
+    attack 1, -1
     goto main
 emergency3:
-    attack 3
+    attack -1, 0
     goto main
 emergency5:
-    attack 5
+    attack 1, 0
     goto main
 emergency6:
-    attack 6
+    attack -1, 1
     goto main
 emergency7:
-    attack 7
+    attack 0, 1
     goto main
 emergency8:
-    attack 8
+    attack 1, 1
     goto main
 escape:
     energy -> r0
@@ -124,14 +124,14 @@ flee:
     mov 0 -> [3]
     goto move
 eat_check:
-    set-g food[4], 5 -> r0
+    set-g food[0, 0], 5 -> r0
     goto food_here if r0
     goto local
 food_here:
     mov 1 -> [3]
     mov 1 -> [4]
     energy -> r0
-    set-l r0, 15995 -> r0
+    set-l r0, 15331 -> r0
     goto eat if r0
     goto brood
 eat:
@@ -140,68 +140,68 @@ eat:
 local:
     mov 10 -> r4
     mov 4 -> r5
-    goto food_next0 if tags[0]
-    set-g food[0], r4 -> r0
+    goto food_next0 if tags[-1, -1]
+    set-g food[-1, -1], r4 -> r0
     goto food_pick0 if r0
     goto food_next0
 food_pick0:
-    mov food[0] -> r4
+    mov food[-1, -1] -> r4
     mov 0 -> r5
 food_next0:
-    goto food_next1 if tags[1]
-    set-g food[1], r4 -> r0
+    goto food_next1 if tags[0, -1]
+    set-g food[0, -1], r4 -> r0
     goto food_pick1 if r0
     goto food_next1
 food_pick1:
-    mov food[1] -> r4
+    mov food[0, -1] -> r4
     mov 1 -> r5
 food_next1:
-    goto food_next2 if tags[2]
-    set-g food[2], r4 -> r0
+    goto food_next2 if tags[1, -1]
+    set-g food[1, -1], r4 -> r0
     goto food_pick2 if r0
     goto food_next2
 food_pick2:
-    mov food[2] -> r4
+    mov food[1, -1] -> r4
     mov 2 -> r5
 food_next2:
-    goto food_next3 if tags[3]
-    set-g food[3], r4 -> r0
+    goto food_next3 if tags[-1, 0]
+    set-g food[-1, 0], r4 -> r0
     goto food_pick3 if r0
     goto food_next3
 food_pick3:
-    mov food[3] -> r4
+    mov food[-1, 0] -> r4
     mov 3 -> r5
 food_next3:
-    goto food_next5 if tags[5]
-    set-g food[5], r4 -> r0
+    goto food_next5 if tags[1, 0]
+    set-g food[1, 0], r4 -> r0
     goto food_pick5 if r0
     goto food_next5
 food_pick5:
-    mov food[5] -> r4
+    mov food[1, 0] -> r4
     mov 5 -> r5
 food_next5:
-    goto food_next6 if tags[6]
-    set-g food[6], r4 -> r0
+    goto food_next6 if tags[-1, 1]
+    set-g food[-1, 1], r4 -> r0
     goto food_pick6 if r0
     goto food_next6
 food_pick6:
-    mov food[6] -> r4
+    mov food[-1, 1] -> r4
     mov 6 -> r5
 food_next6:
-    goto food_next7 if tags[7]
-    set-g food[7], r4 -> r0
+    goto food_next7 if tags[0, 1]
+    set-g food[0, 1], r4 -> r0
     goto food_pick7 if r0
     goto food_next7
 food_pick7:
-    mov food[7] -> r4
+    mov food[0, 1] -> r4
     mov 7 -> r5
 food_next7:
-    goto food_next8 if tags[8]
-    set-g food[8], r4 -> r0
+    goto food_next8 if tags[1, 1]
+    set-g food[1, 1], r4 -> r0
     goto food_pick8 if r0
     goto food_next8
 food_pick8:
-    mov food[8] -> r4
+    mov food[1, 1] -> r4
     mov 8 -> r5
 food_next8:
     set-ne r5, 4 -> r0
@@ -211,7 +211,7 @@ local_food:
     mov 1 -> [3]
     mov 1 -> [4]
     energy -> r0
-    set-l r0, 15995 -> r0
+    set-l r0, 15331 -> r0
     goto local_move if r0
     goto brood
 local_move:
@@ -244,35 +244,35 @@ scout_birth:
 battle_birth:
     mov 2 -> [8]
 birth_site:
-    goto site_next0 if tags[0]
+    goto site_next0 if tags[-1, -1]
     mov 0 -> r5
     goto hatch
 site_next0:
-    goto site_next1 if tags[1]
+    goto site_next1 if tags[0, -1]
     mov 1 -> r5
     goto hatch
 site_next1:
-    goto site_next2 if tags[2]
+    goto site_next2 if tags[1, -1]
     mov 2 -> r5
     goto hatch
 site_next2:
-    goto site_next3 if tags[3]
+    goto site_next3 if tags[-1, 0]
     mov 3 -> r5
     goto hatch
 site_next3:
-    goto site_next5 if tags[5]
+    goto site_next5 if tags[1, 0]
     mov 5 -> r5
     goto hatch
 site_next5:
-    goto site_next6 if tags[6]
+    goto site_next6 if tags[-1, 1]
     mov 6 -> r5
     goto hatch
 site_next6:
-    goto site_next7 if tags[7]
+    goto site_next7 if tags[0, 1]
     mov 7 -> r5
     goto hatch
 site_next7:
-    goto site_next8 if tags[8]
+    goto site_next8 if tags[1, 1]
     mov 8 -> r5
     goto hatch
 site_next8:
@@ -280,11 +280,21 @@ site_next8:
 hatch:
     set-e [8], 1 -> r0
     goto hatch_scout if r0
-    spawn battle, r5
+    mod r5, 3 -> [12]
+    sub [12], 1 -> [12]
+    div r5, 3 -> [13]
+    floor [13] -> [13]
+    sub [13], 1 -> [13]
+    spawn battle, [12], [13]
     add [2], 1 -> [2]
     goto birth_msg
 hatch_scout:
-    spawn scout, r5
+    mod r5, 3 -> [12]
+    sub [12], 1 -> [12]
+    div r5, 3 -> [13]
+    floor [13] -> [13]
+    sub [13], 1 -> [13]
+    spawn scout, [12], [13]
     add [1], 1 -> [1]
 birth_msg:
     send [0]
@@ -327,78 +337,83 @@ move_ok:
     goto move_8 if r0
     goto blocked
 move_0:
-    goto blocked if tags[0]
+    goto blocked if tags[-1, -1]
     mov 0 -> r5
     set-g [1], 0 -> r0
     goto queen_trail if r0
-    move 0
+    move -1, -1
     goto after_move
 move_1:
-    goto blocked if tags[1]
+    goto blocked if tags[0, -1]
     mov 1 -> r5
     set-g [1], 0 -> r0
     goto queen_trail if r0
-    move 1
+    move 0, -1
     goto after_move
 move_2:
-    goto blocked if tags[2]
+    goto blocked if tags[1, -1]
     mov 2 -> r5
     set-g [1], 0 -> r0
     goto queen_trail if r0
-    move 2
+    move 1, -1
     goto after_move
 move_3:
-    goto blocked if tags[3]
+    goto blocked if tags[-1, 0]
     mov 3 -> r5
     set-g [1], 0 -> r0
     goto queen_trail if r0
-    move 3
+    move -1, 0
     goto after_move
 move_5:
-    goto blocked if tags[5]
+    goto blocked if tags[1, 0]
     mov 5 -> r5
     set-g [1], 0 -> r0
     goto queen_trail if r0
-    move 5
+    move 1, 0
     goto after_move
 move_6:
-    goto blocked if tags[6]
+    goto blocked if tags[-1, 1]
     mov 6 -> r5
     set-g [1], 0 -> r0
     goto queen_trail if r0
-    move 6
+    move -1, 1
     goto after_move
 move_7:
-    goto blocked if tags[7]
+    goto blocked if tags[0, 1]
     mov 7 -> r5
     set-g [1], 0 -> r0
     goto queen_trail if r0
-    move 7
+    move 0, 1
     goto after_move
 move_8:
-    goto blocked if tags[8]
+    goto blocked if tags[1, 1]
     mov 8 -> r5
     set-g [1], 0 -> r0
     goto queen_trail if r0
-    move 8
+    move 1, 1
     goto after_move
 queen_trail:
     add [0], 40040 -> r0
     add r0, r5 -> r0
     mark r0, 600
-    move r5
+    mod r5, 3 -> [12]
+    sub [12], 1 -> [12]
+    div r5, 3 -> [13]
+    floor [13] -> [13]
+    sub [13], 1 -> [13]
+    move [12], [13]
     goto after_move
 after_move:
     goto main if [3]
-    goto main if food[4]
-    goto main if food[0]
-    goto main if food[1]
-    goto main if food[2]
-    goto main if food[3]
-    goto main if food[5]
-    goto main if food[6]
-    goto main if food[7]
-    goto main if food[8]
+    goto main if food[0, 0]
+    goto main if food[-1, -1]
+    goto main if food[0, -1]
+    goto main if food[1, -1]
+    goto main if food[-1, 0]
+    goto main if food[1, 0]
+    goto main if food[-1, 1]
+    goto main if food[0, 1]
+    goto main if food[1, 1]
     set-g [6], 0 -> r0
     goto walking if r0
     goto main

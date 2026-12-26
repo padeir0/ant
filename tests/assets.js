@@ -12,8 +12,8 @@ const port=18083, server=cp.spawn('./ant',['serve','--port',String(port)],{stdio
  for(const path of ['/web/app.js','/web/style.css','/web/assets.js']) await get(path);
  const native=await (await get('/api/assets')).json();
  assert.deepEqual(native,staticAssets);
- assert.equal(fs.readdirSync('colonies').length,8);
- assert.equal(Object.keys(native.colonies).length,11);
+ assert.equal(fs.readdirSync('colonies').length,9);
+ assert.equal(Object.keys(native.colonies).length,12);
  for(const line of native.campaign.trim().split('\n')) {const p=line.split('|');assert(native.maps['campaign/'+p[2]]);if(p[4]==='versus')assert(native.colonies[p[5]]);}
  console.log('root page, assets and campaign references passed');
 }finally{server.kill();}})().catch(e=>{console.error(e);server.kill();process.exitCode=1;});

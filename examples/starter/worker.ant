@@ -1,10 +1,21 @@
 ; MIT License — Copyright 2025 Artur Iure Vianna Fernandes
 .class worker
 .size 450
-.memory 0
+.memory 2
+.radius 1
 loop:
     harvest
     rand 9 -> r1
-    attack r1
-    move r1
+    mod r1, 3 -> [0]
+    sub [0], 1 -> [0]
+    div r1, 3 -> [1]
+    floor [1] -> [1]
+    sub [1], 1 -> [1]
+    attack [0], [1]
+    mod r1, 3 -> [0]
+    sub [0], 1 -> [0]
+    div r1, 3 -> [1]
+    floor [1] -> [1]
+    sub [1], 1 -> [1]
+    move [0], [1]
     goto loop

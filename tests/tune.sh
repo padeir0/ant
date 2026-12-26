@@ -9,10 +9,10 @@ cat >"$tmp/input/colony.json" <<'JSON'
 JSON
 cat >"$tmp/input/queen.ant" <<'ASM'
 .class queen
-.size 16000
+.size 15999
 .memory 0
-.tune DIR 4 3 5 1
-start: move DIR
+.tune DX 0 -1 1 1
+start: move DX, 0
 harvest
 goto start
 ASM
@@ -27,8 +27,8 @@ MAP
 ./ant tune "$tmp/input" --map "$tmp/solo.antmap" --seeds test --out "$tmp/output" >"$tmp/log"
 cat "$tmp/log"
 grep -q 'local_max=yes' "$tmp/log"
-grep -q '^.tune DIR 5 3 5 1$' "$tmp/output/queen.ant"
-grep -q '^.tune DIR 4 3 5 1$' "$tmp/input/queen.ant"
+grep -q '^.tune DX 1 -1 1 1$' "$tmp/output/queen.ant"
+grep -q '^.tune DX 0 -1 1 1$' "$tmp/input/queen.ant"
 ./ant check "$tmp/output" >/dev/null
 ./ant tune "$tmp/input" --map "$tmp/solo.antmap" --seeds test --max-evals 1 >"$tmp/budget"
 grep -q 'local_max=not verified' "$tmp/budget"

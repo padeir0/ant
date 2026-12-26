@@ -6,7 +6,7 @@ See the LICENSE file for more information.
 #ifndef ANT_ANTSNAP_H
 #define ANT_ANTSNAP_H
 #include "antReport.h"
-#define antSnap_MAGIC "ANTSNAP1"
+#define antSnap_MAGIC "ANTSNAP2"
 #define antSnap_STATE 1u
 #define antSnap_QUEUES 2u
 #define antSnap_DEBUG 4u
@@ -21,8 +21,8 @@ typedef struct {
 typedef struct { Config rules; Colony colonies[2]; int teams,seat; World world;
   char *seed,*map; AntRecordConfig record; } AntSnapHeader;
 typedef struct {
-  int id,team,classIndex,tile,size,birth,ip,line,memory,inboxLen,sensingLen;
-  double energy,registers[8],*mem; Event *inbox,*sensing;
+  int id,team,classIndex,tile,size,birth,ip,line,memory,inboxLen;
+  double energy,registers[8],*mem; Event *inbox;
   uint32_t sections;
 } AntSnapAnt;
 typedef struct { World world; int cycle,count,over,winner; AntSnapAnt *ants; } AntSnapshot;
@@ -74,8 +74,8 @@ static inline char *antSnap_readString(AntReader *r,size_t max) {
 #define i_antSnap_RULES(X) \
   X(width) X(height) X(obstacleScale) X(resourceScale) X(obstacleThreshold) X(resourceThreshold) \
   X(resourceMin) X(resourceMax) X(resourceDistance) X(queenDistance) X(retries) X(sandFraction) \
-  X(alpha) X(memoryCoeff) X(codeCoeff) X(eyesightCoeff) X(harvest) X(attack) X(deposit) \
-  X(capacity) X(inboxCapacity) X(maxRange) X(maxCycles) X(maxAnts) X(maxSize) X(maxMemory) \
+  X(alpha) X(memoryCoeff) X(codeCoeff) X(radiusCoeff) X(harvest) X(attack) X(deposit) \
+  X(inboxCapacity) X(maxRadius) X(maxCycles) X(maxAnts) X(maxSize) X(maxMemory) \
   X(maxInstructions) X(maxClasses) X(buildMinSize) X(maxTtl) X(costPerCycle) \
   X(referenceSize) X(minCost) X(maxCost)
 
@@ -94,9 +94,9 @@ static inline int antSnap_readConfig(AntReader *r,Config *c) {
   if(c->width<1 || c->width>96 || c->height<1 || c->height>96 ||
       c->maxAnts<2 || c->maxAnts>2048 || c->maxMemory<0 || c->maxMemory>8192 ||
       c->maxInstructions<1 || c->maxInstructions>4096 || c->maxClasses<1 || c->maxClasses>64 ||
-      c->capacity<1 || c->capacity>1024 || c->inboxCapacity<1 || c->inboxCapacity>1024 ||
+      c->inboxCapacity<1 || c->inboxCapacity>1024 ||
       c->maxSize<1 || c->maxSize>10000000 || c->maxCycles<1 || c->maxCycles>1000000 ||
-      c->maxRange<0 || c->maxRange>32 || c->referenceSize<1 || c->maxTtl<1 || c->maxTtl>1000000)
+      c->radiusCoeff<0 || c->radiusCoeff>1000 || c->maxRadius!=floor(c->maxRadius) || c->maxRadius<0 || c->maxRadius>32 || c->referenceSize<1 || c->maxTtl<1 || c->maxTtl>1000000)
     r->failed=1;
   return !r->failed;
 }
@@ -238,12 +238,12 @@ static inline void antSnap_state(AntBuffer *b,const Sim *s,const AntRecordConfig
       antSnap_u32(b,(uint32_t)a->cls->memory); k=0;
       while(k<a->cls->memory) antSnap_f64(b,a->mem[k++]);
     }
-    if(section&antSnap_QUEUES) { i_antSnap_queue(b,&a->inbox); i_antSnap_queue(b,&a->sensing); }
+    if(section&antSnap_QUEUES) { i_antSnap_queue(b,&a->inbox); }
   }
 }
 static inline void antSnap_freeState(AntSnapshot *s) {
   int i=0; while(i<s->count && s->ants) {
-    free(s->ants[i].mem); free(s->ants[i].inbox); free(s->ants[i].sensing); i++;
+    free(s->ants[i].mem); free(s->ants[i].inbox); i++;
   }
   free(s->ants); antWorld_free(&s->world); memset(s,0,sizeof *s);
 }
@@ -293,7 +293,6 @@ static inline int antSnap_readState(AntReader *r,const AntSnapHeader *h,AntSnaps
     }
     if(a->sections&antSnap_QUEUES) {
       a->inbox=i_antSnap_readQueue(r,&a->inboxLen);
-      a->sensing=i_antSnap_readQueue(r,&a->sensingLen);
     }
     i++;
   }
@@ -308,7 +307,7 @@ static inline void antSnap_debugEvent(AntBuffer *b,DebugEvent e) {
 }
 static inline DebugEvent antSnap_readEvent(AntReader *r) {
   DebugEvent e;
-  e.kind=antSnap_readBound(r,0,antEngine_DEBUG_SENSE); e.cycle=antSnap_readBound(r,0,1000000);
+  e.kind=antSnap_readBound(r,0,antEngine_DEBUG_VISIT); e.cycle=antSnap_readBound(r,0,1000000);
   e.id=antSnap_readBound(r,1,INT32_MAX); e.team=antSnap_readBound(r,0,1);
   e.line=antSnap_readBound(r,0,500000); e.a=antSnap_readBound(r,0,INT32_MAX)-1;
   e.b=antSnap_readBound(r,0,INT32_MAX)-1; e.value=antSnap_readF64(r); e.extra=antSnap_readF64(r);

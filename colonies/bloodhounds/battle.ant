@@ -1,7 +1,7 @@
 .class battle
 .size 2600
-.memory 62
-.eyesight 2
+.memory 64
+.radius 2
 ; Bounded reversible trail; packed owner/type/strength/back/forward. No reproduction.
     mov 1 -> [24]
     mov 2 -> [25]
@@ -35,37 +35,39 @@ bound:
     goto home
 main:
     mov 0 -> [16]
-    set-e tags[0], ENEMY -> r0
+touch_scan:
+    mod [16], 3 -> [62]
+    sub [62], 1 -> [62]
+    div [16], 3 -> [63]
+    floor [63] -> [63]
+    sub [63], 1 -> [63]
+    set-e tags[[62], [63]], ENEMY -> r0
     goto attack_touch if r0
-    mov 1 -> [16]
-    set-e tags[1], ENEMY -> r0
-    goto attack_touch if r0
-    mov 2 -> [16]
-    set-e tags[2], ENEMY -> r0
-    goto attack_touch if r0
-    mov 3 -> [16]
-    set-e tags[3], ENEMY -> r0
-    goto attack_touch if r0
-    mov 5 -> [16]
-    set-e tags[5], ENEMY -> r0
-    goto attack_touch if r0
-    mov 6 -> [16]
-    set-e tags[6], ENEMY -> r0
-    goto attack_touch if r0
-    mov 7 -> [16]
-    set-e tags[7], ENEMY -> r0
-    goto attack_touch if r0
-    mov 8 -> [16]
-    set-e tags[8], ENEMY -> r0
-    goto attack_touch if r0
-sighting:
-    sense -> r0, r1, r2
-    set-e r2, ENEMY -> r3
-    goto seen if r3
+    add [16], 1 -> [16]
+    set-l [16], 9 -> r0
+    goto touch_scan if r0
+    enemy-count -> r0
+    goto distant_scan if r0
     goto state
-seen:
-    position -> r3, r4
-    dirTo r3, r4, r0, r1 -> [16]
+distant_scan:
+    mov -2 -> r0
+    mov -2 -> r1
+distant_next:
+    set-e tags[r0, r1], ENEMY -> r2
+    goto distant_found if r2
+    add r0, 1 -> r0
+    set-le r0, 2 -> r2
+    goto distant_next if r2
+    mov -2 -> r0
+    add r1, 1 -> r1
+    set-le r1, 2 -> r2
+    goto distant_next if r2
+    goto state
+distant_found:
+    dirTo 0, 0, r0, r1 -> [62], [63]
+    mul [63], 3 -> [63]
+    add [62], [63] -> [63]
+    add [63], 4 -> [16]
     goto seen_battle
 attack_touch:
     energy -> r0
@@ -73,7 +75,12 @@ attack_touch:
     goto strike if r0
     goto empty_return
 strike:
-    attack [16]
+    mod [16], 3 -> [62]
+    sub [62], 1 -> [62]
+    div [16], 3 -> [63]
+    floor [63] -> [63]
+    sub [63], 1 -> [63]
+    attack [62], [63]
     goto main
 seen_battle:
     goto state if [6]
@@ -84,15 +91,9 @@ seen_battle:
 chase:
     mov [16] -> r5
     goto out_check
-enemy_return:
-    set-e [6], 3 -> r0
-    goto returning if r0
-    mov 3 -> [6]
-    mov [16] -> [7]
-    goto returning
 state:
     goto returning if [6]
-    mov marks[4] -> r0
+    mov marks[0, 0] -> r0
     sub r0, [4] -> r0
     div r0, 10000 -> r1
     floor r1 -> r1
@@ -100,7 +101,7 @@ state:
     goto trail_route if r1
     set-e [5], 0 -> r0
     goto choose if r0
-    set-g food[4], 5 -> r0
+    set-g food[0, 0], 5 -> r0
     goto food if r0
     goto choose
 food:
@@ -112,7 +113,7 @@ food:
     goto choose
 harvest_here:
     harvest
-    set-g food[4], 5 -> r0
+    set-g food[0, 0], 5 -> r0
     goto food if r0
     energy -> r0
     set-ge r0, 1460 -> r0
@@ -130,7 +131,7 @@ choose:
     goto empty_return if r0
     set-ge [5], 12 -> r0
     goto empty_return if r0
-    mov marks[4] -> r0
+    mov marks[0, 0] -> r0
     sub r0, [4] -> r0
     div r0, 10000 -> r1
     floor r1 -> r1
@@ -146,43 +147,43 @@ near_food:
     goto nearby_signals
 food_neighbors:
     mov 0 -> r5
-    goto food_next0 if tags[0]
-    set-g food[0], 5 -> r0
+    goto food_next0 if tags[-1, -1]
+    set-g food[-1, -1], 5 -> r0
     goto out_check if r0
 food_next0:
     mov 1 -> r5
-    goto food_next1 if tags[1]
-    set-g food[1], 5 -> r0
+    goto food_next1 if tags[0, -1]
+    set-g food[0, -1], 5 -> r0
     goto out_check if r0
 food_next1:
     mov 2 -> r5
-    goto food_next2 if tags[2]
-    set-g food[2], 5 -> r0
+    goto food_next2 if tags[1, -1]
+    set-g food[1, -1], 5 -> r0
     goto out_check if r0
 food_next2:
     mov 3 -> r5
-    goto food_next3 if tags[3]
-    set-g food[3], 5 -> r0
+    goto food_next3 if tags[-1, 0]
+    set-g food[-1, 0], 5 -> r0
     goto out_check if r0
 food_next3:
     mov 5 -> r5
-    goto food_next5 if tags[5]
-    set-g food[5], 5 -> r0
+    goto food_next5 if tags[1, 0]
+    set-g food[1, 0], 5 -> r0
     goto out_check if r0
 food_next5:
     mov 6 -> r5
-    goto food_next6 if tags[6]
-    set-g food[6], 5 -> r0
+    goto food_next6 if tags[-1, 1]
+    set-g food[-1, 1], 5 -> r0
     goto out_check if r0
 food_next6:
     mov 7 -> r5
-    goto food_next7 if tags[7]
-    set-g food[7], 5 -> r0
+    goto food_next7 if tags[0, 1]
+    set-g food[0, 1], 5 -> r0
     goto out_check if r0
 food_next7:
     mov 8 -> r5
-    goto food_next8 if tags[8]
-    set-g food[8], 5 -> r0
+    goto food_next8 if tags[1, 1]
+    set-g food[1, 1], 5 -> r0
     goto out_check if r0
 food_next8:
     goto nearby_signals
@@ -198,51 +199,51 @@ trail_route:
     goto out_check
 nearby_signals:
     add [4], 20000 -> r0
-    set-ge marks[1], r0 -> r1
+    set-ge marks[0, -1], r0 -> r1
     goto peek_trails if r1
-    set-ge marks[2], r0 -> r1
+    set-ge marks[1, -1], r0 -> r1
     goto peek_trails if r1
-    set-ge marks[5], r0 -> r1
+    set-ge marks[1, 0], r0 -> r1
     goto peek_trails if r1
-    set-ge marks[8], r0 -> r1
+    set-ge marks[1, 1], r0 -> r1
     goto peek_trails if r1
-    set-ge marks[7], r0 -> r1
+    set-ge marks[0, 1], r0 -> r1
     goto peek_trails if r1
-    set-ge marks[6], r0 -> r1
+    set-ge marks[-1, 1], r0 -> r1
     goto peek_trails if r1
-    set-ge marks[3], r0 -> r1
+    set-ge marks[-1, 0], r0 -> r1
     goto peek_trails if r1
-    set-ge marks[0], r0 -> r1
+    set-ge marks[-1, -1], r0 -> r1
     goto peek_trails if r1
     goto explore
 peek_trails:
     mov 0 -> [18]
     mov 4 -> r5
     mov 0 -> [21]
-    mov marks[1] -> [32]
-    set-e tags[1], GROUND -> r0
-    mul ttls[1], r0 -> [54]
-    mov marks[2] -> [33]
-    set-e tags[2], GROUND -> r0
-    mul ttls[2], r0 -> [55]
-    mov marks[5] -> [34]
-    set-e tags[5], GROUND -> r0
-    mul ttls[5], r0 -> [56]
-    mov marks[8] -> [35]
-    set-e tags[8], GROUND -> r0
-    mul ttls[8], r0 -> [57]
-    mov marks[7] -> [36]
-    set-e tags[7], GROUND -> r0
-    mul ttls[7], r0 -> [58]
-    mov marks[6] -> [37]
-    set-e tags[6], GROUND -> r0
-    mul ttls[6], r0 -> [59]
-    mov marks[3] -> [38]
-    set-e tags[3], GROUND -> r0
-    mul ttls[3], r0 -> [60]
-    mov marks[0] -> [39]
-    set-e tags[0], GROUND -> r0
-    mul ttls[0], r0 -> [61]
+    mov marks[0, -1] -> [32]
+    set-e tags[0, -1], GROUND -> r0
+    mul ttls[0, -1], r0 -> [54]
+    mov marks[1, -1] -> [33]
+    set-e tags[1, -1], GROUND -> r0
+    mul ttls[1, -1], r0 -> [55]
+    mov marks[1, 0] -> [34]
+    set-e tags[1, 0], GROUND -> r0
+    mul ttls[1, 0], r0 -> [56]
+    mov marks[1, 1] -> [35]
+    set-e tags[1, 1], GROUND -> r0
+    mul ttls[1, 1], r0 -> [57]
+    mov marks[0, 1] -> [36]
+    set-e tags[0, 1], GROUND -> r0
+    mul ttls[0, 1], r0 -> [58]
+    mov marks[-1, 1] -> [37]
+    set-e tags[-1, 1], GROUND -> r0
+    mul ttls[-1, 1], r0 -> [59]
+    mov marks[-1, 0] -> [38]
+    set-e tags[-1, 0], GROUND -> r0
+    mul ttls[-1, 0], r0 -> [60]
+    mov marks[-1, -1] -> [39]
+    set-e tags[-1, -1], GROUND -> r0
+    mul ttls[-1, -1], r0 -> [61]
 peek_loop:
     add [21], 54 -> r0
     mov [r0] -> r4
@@ -281,31 +282,22 @@ peek_next:
     goto out_check if r0
     goto explore
 explore:
-    mov tags[1] -> [32]
-    mov tags[2] -> [33]
-    mov tags[5] -> [34]
-    mov tags[8] -> [35]
-    mov tags[7] -> [36]
-    mov tags[6] -> [37]
-    mov tags[3] -> [38]
-    mov tags[0] -> [39]
+    mov tags[0, -1] -> [32]
+    mov tags[1, -1] -> [33]
+    mov tags[1, 0] -> [34]
+    mov tags[1, 1] -> [35]
+    mov tags[0, 1] -> [36]
+    mov tags[-1, 1] -> [37]
+    mov tags[-1, 0] -> [38]
+    mov tags[-1, -1] -> [39]
     mov 0 -> [22]
-    set-ge [32], OBSTACLE -> r0
+    mov 32 -> r1
+wall_count:
+    set-ge [r1], OBSTACLE -> r0
     add [22], r0 -> [22]
-    set-ge [33], OBSTACLE -> r0
-    add [22], r0 -> [22]
-    set-ge [34], OBSTACLE -> r0
-    add [22], r0 -> [22]
-    set-ge [35], OBSTACLE -> r0
-    add [22], r0 -> [22]
-    set-ge [36], OBSTACLE -> r0
-    add [22], r0 -> [22]
-    set-ge [37], OBSTACLE -> r0
-    add [22], r0 -> [22]
-    set-ge [38], OBSTACLE -> r0
-    add [22], r0 -> [22]
-    set-ge [39], OBSTACLE -> r0
-    add [22], r0 -> [22]
+    add r1, 1 -> r1
+    set-l r1, 40 -> r0
+    goto wall_count if r0
     set-ge [22], 2 -> r0
     goto near_wall if r0
     mov 0 -> [10]
@@ -408,7 +400,7 @@ return_go:
     goto return_mark if r0
     goto read_back
 return_mark:
-    mov marks[4] -> r0
+    mov marks[0, 0] -> r0
     sub r0, [4] -> r0
     div r0, 10000 -> r1
     floor r1 -> r1
@@ -441,7 +433,12 @@ go:
     position -> [14], [15]
     set-e r5, 4 -> r0
     goto failed if r0
-    move r5
+    mod r5, 3 -> [62]
+    sub [62], 1 -> [62]
+    div r5, 3 -> [63]
+    floor [63] -> [63]
+    sub [63], 1 -> [63]
+    move [62], [63]
     goto moved
 moved:
     position -> r0, r1
@@ -459,7 +456,7 @@ moved:
     add [5], 1 -> [5]
     goto out_mark
 out_mark:
-    mov marks[4] -> r1
+    mov marks[0, 0] -> r1
     sub r1, [4] -> r1
     div r1, 10000 -> r1
     floor r1 -> r1
@@ -497,7 +494,7 @@ return_blocked:
     mov 0 -> [17]
     goto rest
 rest:
-    set-g food[4], 5 -> r0
+    set-g food[0, 0], 5 -> r0
     goto rest_eat if r0
     mov 5 -> r0
 rest_wait:
@@ -516,7 +513,7 @@ home_update:
     mov r0 -> [2]
     mov r1 -> [3]
 home_give:
-    mov marks[4] -> r0
+    mov marks[0, 0] -> r0
     sub r0, [4] -> r0
     div r0, 10000 -> r1
     floor r1 -> r1
@@ -526,7 +523,10 @@ home_give:
     dist r0, r1, [2], [3] -> r2
     set-le r2, 1.5 -> r2
     goto near_queen if r2
-    dirTo r0, r1, [2], [3] -> r5
+    dirTo r0, r1, [2], [3] -> [62], [63]
+    mul [63], 3 -> [63]
+    add [62], [63] -> [63]
+    add [63], 4 -> r5
     goto relocate
 home_trail:
     mod r0, 10 -> r5
@@ -540,8 +540,8 @@ near_queen:
     goto try_home_move
 give:
     position -> r1, r2
-    dirTo r1, r2, [2], [3] -> r5
-    deposit r5, r0
+    dirTo r1, r2, [2], [3] -> [62], [63]
+    deposit [62], [63], r0
     energy -> r0
     sub r0, 1400 -> r0
     floor r0 -> r0
@@ -549,7 +549,7 @@ give:
     goto deposit_cache if r1
     goto try_home_move
 deposit_cache:
-    deposit here, r0
+    deposit 0, 0, r0
 try_home_move:
     goto restart
 relocate:
@@ -574,7 +574,7 @@ restart:
     goto main if r0
     goto idle
 idle:
-    set-g food[4], 5 -> r0
+    set-g food[0, 0], 5 -> r0
     goto idle_eat if r0
     energy -> r0
     set-g r0, 216 -> r0

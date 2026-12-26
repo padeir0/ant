@@ -22,7 +22,7 @@ typedef struct {
 } TeamStats;
 typedef enum { antEngine_DEBUG_EXEC, antEngine_DEBUG_BIRTH, antEngine_DEBUG_DEATH, antEngine_DEBUG_MOVE, antEngine_DEBUG_SAND,
   antEngine_DEBUG_HARVEST, antEngine_DEBUG_DEPOSIT, antEngine_DEBUG_STEAL, antEngine_DEBUG_MARK, antEngine_DEBUG_SEND, antEngine_DEBUG_RECV,
-  antEngine_DEBUG_DROP, antEngine_DEBUG_COMA, antEngine_DEBUG_REVIVE, antEngine_DEBUG_VISIT, antEngine_DEBUG_SENSE } DebugKind;
+  antEngine_DEBUG_DROP, antEngine_DEBUG_COMA, antEngine_DEBUG_REVIVE, antEngine_DEBUG_VISIT } DebugKind;
 typedef struct { int kind,cycle,id,team,line,a,b; double value,extra; } DebugEvent;
 typedef void (*DebugSink)(void *context,DebugEvent event);
 typedef struct {
@@ -43,19 +43,19 @@ typedef struct {
   int id, team, tile, birth, ip, alive, slot;
   const Class *cls;
   double energy, reg[8], *mem;
-  Queue inbox, sensing;
+  Queue inbox;
 } Ant;
 typedef struct {
   Ant *ant;
   double fee;
-  int affordable, ip, nw, popSense, popInbox;
-  struct { uint8_t mem; int index; double v; } w[3];          /* sense and recv write three */
+  int affordable, ip, nw, popInbox;
+  struct { uint8_t mem; int index; double v; } w[3];          /* recv and mark summaries write three */
   int act;                 /* opcode of the world action, or -1 */
-  int x, y, dir, toDir, classIndex;
+  int x, y, toX, toY, classIndex;
   double value, ttl;
   const char *fault;
 } Pending;
-typedef struct { int id, team, x, y; double value; } Visual;
+typedef struct { int id, x, y; double value; } Broadcast;
 struct Sim {
   Config c;
   IAllocator allocator; Pool *pool; void *poolBuffer; size_t chunkSize;
@@ -67,7 +67,7 @@ struct Sim {
   int *freeSlots, nfree, nants, live, cap, nextId, cycle, over, winner;
   const char *victory;
   Pending *pending, **order;
-  Visual *moves, *casts; int nmoves, ncasts;
+  Broadcast *casts; int ncasts;
   int *marked, nmarked; uint8_t *isMarked;
   uint32_t seedHash;
   Metrics m; TeamStats teamStats[2];
@@ -95,13 +95,12 @@ static inline void i_antEngine_queuePop(Queue *q) { q->head = (q->head + 1) % q-
 static inline Ant *i_antEngine_addAnt(Sim *s, int team, int classIndex, int tile, int birth) {
   if (tile < 0 || s->w.blocked[tile] || s->w.occupied[tile] != -1 || s->live >= s->cap) return NULL;
   const Class *k = &s->colony[team]->classes[classIndex];
-  int in = (int)s->c.inboxCapacity, sn = (int)s->c.capacity;
+  int in = (int)s->c.inboxCapacity;
   Ant *a = pool_alloc(s->pool);
   if (!a) { s->failed=1; return NULL; }
-  memset(a,0,sizeof *a+(size_t)(in+sn)*sizeof(Event)+(size_t)k->memory*sizeof(double));
+  memset(a,0,sizeof *a+(size_t)in*sizeof(Event)+(size_t)k->memory*sizeof(double));
   a->inbox.items = (Event *)(a + 1); a->inbox.cap = in;
-  a->sensing.items = a->inbox.items + in; a->sensing.cap = sn;
-  a->mem = (double *)(a->sensing.items + sn);
+  a->mem = (double *)(a->inbox.items + in);
   a->id = s->nextId++; a->team = team; a->cls = k; a->energy = k->size; a->tile = tile; a->birth = birth; a->alive = 1;
   a->slot = s->freeSlots[--s->nfree];
   s->slots[a->slot] = a;
@@ -134,11 +133,14 @@ static inline double i_antEngine_get(Vm *v, const Operand *o) {
     case antAsm_V_MEM: { int i = i_antEngine_address(v, o); return v->p->fault ? 0 : v->a->mem[i]; }
     default: break;
   }
-  Operand index={.kind=o->akind,.akind=o->mkind,.index=o->index,.value=o->value};
-  double d=i_antEngine_get(v,&index);
+  Operand xo={.kind=o->akind,.akind=o->mkind,.index=o->index,.value=o->value};
+  Operand yo={.kind=o->ykind,.akind=o->yakind,.index=o->yindex,.value=o->yvalue};
+  double dx=i_antEngine_get(v,&xo),dy=i_antEngine_get(v,&yo);
   if(v->p->fault) return 0;
-  if(d<0 || d>8 || d!=floor(d)) { v->p->fault="Tile index out of bounds"; return 0; }
-  int i=antWorld_index(w,v->x+antWorld_DX((int)d),v->y+antWorld_DY((int)d));
+  if(dx!=floor(dx) || dy!=floor(dy) || fabs(dx)>v->a->cls->radius || fabs(dy)>v->a->cls->radius) {
+    v->p->fault="Tile offset out of sensing radius"; return 0;
+  }
+  int i=antWorld_index(w,v->x+(int)dx,v->y+(int)dy);
   int team=i<0 || w->occupied[i]<0 ? -1 : v->s->slots[w->occupied[i]]->team;
   return antSense_value(antSense_tile(w,i,v->a->team,team,v->s->cycle),o->kind);
 }
@@ -157,10 +159,10 @@ static inline void i_antEngine_writeTo(Vm *v, const Operand *dst, double value) 
   }
   p->w[p->nw].mem = (uint8_t)mem; p->w[p->nw].index = index; p->w[p->nw++].v = value;
 }
-static inline int i_antEngine_getDir(Vm *v, const Operand *o) {
+static inline int i_antEngine_getStep(Vm *v, const Operand *o) {
   double d = i_antEngine_get(v, o);
-  if (v->p->fault) return 4;
-  if (d != floor(d) || d < 0 || d > 8) { v->p->fault = "Invalid direction"; return 4; }
+  if (v->p->fault) return 0;
+  if (d != floor(d) || fabs(d)>1) { v->p->fault = "Invalid physical offset"; return 0; }
   return (int)d;
 }
 /* Math.min / Math.max / Math.hypot exactly as V8 does them (signed zeros matter). */
@@ -187,7 +189,7 @@ static inline void i_antEngine_evaluate(const Sim *s, const Ant *ant, Pending *p
   const Instr *in = &ant->cls->code[ant->ip];
   const Config *c = &s->c;
   Vm v = { s, ant, p, ant->tile % s->w.width, ant->tile / s->w.width };
-  p->fault = NULL; p->nw = 0; p->popSense = p->popInbox = 0; p->act = -1;
+  p->fault = NULL; p->nw = 0; p->popInbox = 0; p->act = -1;
   double ttl = 0, fee;
   int validTtl = 1;
   const char *ttlFault = NULL;
@@ -200,7 +202,7 @@ static inline void i_antEngine_evaluate(const Sim *s, const Ant *ant, Pending *p
   if (in->op == antConfig_OP_MARK && validTtl) fee += ceil(ttl * c->costPerCycle);
   if (ant->energy < fee) { p->fee = ant->energy; p->affordable = 0; p->ip = ant->ip; return; }
   p->fee = fee; p->affordable = 1; p->ip = (ant->ip + 1) % ant->cls->ncode;
-  int action = 0, dir = 4, toDir = 4;
+  int action = 0, dx=0, dy=0, tx=0, ty=0;
   double value = 0;
   switch (in->op) {
     case antConfig_OP_ADD: OUT(2, A(0) + A(1)); break;
@@ -228,7 +230,7 @@ static inline void i_antEngine_evaluate(const Sim *s, const Ant *ant, Pending *p
     case antConfig_OP_VECSUB: OUT(4, A(0) - A(2)); OUT(5, A(1) - A(3)); break;
     case antConfig_OP_DIRTO: {
       double x1 = A(0), y1 = A(1), x2 = A(2), y2 = A(3);
-      OUT(4, ((y2 > y1) - (y2 < y1) + 1) * 3 + (x2 > x1) - (x2 < x1) + 1); break;
+      OUT(4, (x2 > x1) - (x2 < x1)); OUT(5, (y2 > y1) - (y2 < y1)); break;
     }
     case antConfig_OP_CLAMP: {
       double x = A(0), lo = A(1), hi = A(2);
@@ -247,31 +249,31 @@ static inline void i_antEngine_evaluate(const Sim *s, const Ant *ant, Pending *p
     case antConfig_OP_ENERGY: OUT(0, ant->energy); break;
     case antConfig_OP_OBSTACLECOUNT: case antConfig_OP_FRIENDCOUNT: case antConfig_OP_ENEMYCOUNT:
     case antConfig_OP_TOTALENERGY: case antConfig_OP_TOTALMARKS: case antConfig_OP_STRONGESTMARK: case antConfig_OP_WEAKESTMARK: {
-      int d=0,best=4;
+      int r=ant->cls->radius, x=-r, y=-r, bestX=0,bestY=0;
       double sum=0,bestTtl=0,bestMark=antConfig_EMPTY;
-      while(d<9) {
-        int tile=antWorld_index(&s->w,v.x+antWorld_DX(d),v.y+antWorld_DY(d));
+      while(y<=r) {
+        int tile=antWorld_index(&s->w,v.x+x,v.y+y);
         int team=tile<0 || s->w.occupied[tile]<0?-1:s->slots[s->w.occupied[tile]]->team;
         TileSense t=antSense_tile(&s->w,tile,ant->team,team,s->cycle);
         if(in->op==antConfig_OP_TOTALENERGY) sum+=t.food;
         else if(in->op==antConfig_OP_TOTALMARKS) sum+=t.ttl>0;
         else if(in->op==antConfig_OP_STRONGESTMARK || in->op==antConfig_OP_WEAKESTMARK) {
           if(t.ttl>0 && (!bestTtl || (in->op==antConfig_OP_STRONGESTMARK?t.ttl>bestTtl:t.ttl<bestTtl))) {
-            best=d; bestTtl=t.ttl; bestMark=t.mark;
+            bestX=x; bestY=y; bestTtl=t.ttl; bestMark=t.mark;
           }
-        } else if(d!=4) {
+        } else if(x || y) {
           sum+=in->op==antConfig_OP_OBSTACLECOUNT?t.tag>=3:in->op==antConfig_OP_FRIENDCOUNT?t.tag==1:t.tag==2;
         }
-        d++;
+        if(++x>r) { x=-r; y++; }
       }
-      if(in->op==antConfig_OP_STRONGESTMARK || in->op==antConfig_OP_WEAKESTMARK) { OUT(0,best); OUT(1,bestMark); }
+      if(in->op==antConfig_OP_STRONGESTMARK || in->op==antConfig_OP_WEAKESTMARK) { OUT(0,bestX); OUT(1,bestY); OUT(2,bestMark); }
       else OUT(0,sum);
       break;
     }
     case antConfig_OP_POSITION: OUT(0, v.x); OUT(1, v.y); break;
-    case antConfig_OP_SENSE: case antConfig_OP_RECV: {
-      const Queue *q = in->op == antConfig_OP_SENSE ? &ant->sensing : &ant->inbox;
-      Event e = { { -1, -1, in->op == antConfig_OP_SENSE ? 4 : antConfig_EMPTY } };
+    case antConfig_OP_RECV: {
+      const Queue *q = &ant->inbox;
+      Event e = { { -1, -1, antConfig_EMPTY } };
       if (q->len) e = q->items[q->head];
       {
         int i = 0;
@@ -280,7 +282,7 @@ static inline void i_antEngine_evaluate(const Sim *s, const Ant *ant, Pending *p
           i++;
         }
       }
-      if (in->op == antConfig_OP_SENSE) p->popSense = q->len > 0; else p->popInbox = q->len > 0;
+      p->popInbox = q->len > 0;
       break;
     }
     case antConfig_OP_READ: {
@@ -299,29 +301,29 @@ static inline void i_antEngine_evaluate(const Sim *s, const Ant *ant, Pending *p
       OUT(1, floor(antConfig_random(&r) * bound));
       break;
     }
-    case antConfig_OP_MOVE: case antConfig_OP_ATTACK: dir = i_antEngine_getDir(&v, &in->a[0]); action = 1; break;
+    case antConfig_OP_MOVE: case antConfig_OP_ATTACK: dx=i_antEngine_getStep(&v,&in->a[0]); dy=i_antEngine_getStep(&v,&in->a[1]); action = 1; break;
     case antConfig_OP_HARVEST: action = 1; break;
     case antConfig_OP_MARK:
       if (ttlFault) p->fault = ttlFault;
       else if (!validTtl) p->fault = "Mark duration out of range";
       else { value = A(0); action = 1; }
       break;
-    case antConfig_OP_BUILD: dir = i_antEngine_getDir(&v, &in->a[0]); toDir = i_antEngine_getDir(&v, &in->a[1]); action = 1; break;
+    case antConfig_OP_BUILD: dx=i_antEngine_getStep(&v,&in->a[0]); dy=i_antEngine_getStep(&v,&in->a[1]); tx=i_antEngine_getStep(&v,&in->a[2]); ty=i_antEngine_getStep(&v,&in->a[3]); action = 1; break;
     case antConfig_OP_SEND:
       value = A(0);
       if (!p->fault && value == antConfig_EMPTY) p->fault = "EMPTY is reserved for the empty inbox";
       action = 1; break;
     case antConfig_OP_DEPOSIT:
-      value = A(1);
+      value = A(2);
       if (!p->fault && (value != floor(value) || value < 0 || value > antConfig_MAXSAFE)) p->fault = "Deposit amount must be a nonnegative safe integer";
-      dir = i_antEngine_getDir(&v, &in->a[0]); action = 1; break;
-    case antConfig_OP_SPAWN: dir = i_antEngine_getDir(&v, &in->a[0]); action = 1; break;
+      dx=i_antEngine_getStep(&v,&in->a[0]); dy=i_antEngine_getStep(&v,&in->a[1]); action = 1; break;
+    case antConfig_OP_SPAWN: dx=i_antEngine_getStep(&v,&in->a[0]); dy=i_antEngine_getStep(&v,&in->a[1]); action = 1; break;
     default: break;
   }
-  if (p->fault) { p->nw = 0; p->popSense = p->popInbox = 0; return; }
+  if (p->fault) { p->nw = 0; p->popInbox = 0; return; }
   if (action) {
-    p->act = in->op; p->dir = dir; p->toDir = toDir; p->value = value; p->ttl = ttl; p->classIndex = in->target;
-    p->x = v.x + antWorld_DX(dir); p->y = v.y + antWorld_DY(dir);
+    p->act = in->op; p->toX=v.x+tx; p->toY=v.y+ty; p->value = value; p->ttl = ttl; p->classIndex = in->target;
+    p->x = v.x + dx; p->y = v.y + dy;
   }
 }
 #undef A
@@ -370,9 +372,8 @@ static inline void i_antEngine_commitBuilds(Sim *s, int n) {
       Pending *p = &s->pending[i];
       if(p->act==antConfig_OP_BUILD) {
       s->m.buildAttempts++; s->teamStats[p->ant->team].metrics.buildAttempts++;
-      int ox = p->ant->tile % w->width, oy = p->ant->tile / w->width;
-      int from = antWorld_index(w, p->x, p->y), to = antWorld_index(w, ox + antWorld_DX(p->toDir), oy + antWorld_DY(p->toDir));
-      if (!(p->ant->cls->size < s->c.buildMinSize || p->dir == 4 || p->toDir == 4 || from < 0 || to < 0 || from == to
+      int from = antWorld_index(w, p->x, p->y), to = antWorld_index(w,p->toX,p->toY);
+      if (!(p->ant->cls->size < s->c.buildMinSize || from == p->ant->tile || to == p->ant->tile || from < 0 || to < 0 || from == to
           || w->blocked[from] != 2 || w->blocked[to] || w->occupied[to] != -1)) s->order[m++] = p;
       }
       i++;
@@ -385,8 +386,7 @@ static inline void i_antEngine_commitBuilds(Sim *s, int n) {
     int i = 0;
     while (i < m) {
       Pending *p = s->order[i];
-      int ox = p->ant->tile % w->width, oy = p->ant->tile / w->width;
-      int from = antWorld_index(w, p->x, p->y), to = antWorld_index(w, ox + antWorld_DX(p->toDir), oy + antWorld_DY(p->toDir));
+      int from = antWorld_index(w, p->x, p->y), to = antWorld_index(w,p->toX,p->toY);
       if(!((taken[from] & 1) || (taken[to] & 2))) {
       taken[from] |= 1; taken[to] |= 2;
       w->blocked[from] = 0; w->blocked[to] = 2; s->m.builds++; s->teamStats[p->ant->team].metrics.builds++;
@@ -406,16 +406,15 @@ static inline void i_antEngine_commitAction(Sim *s, const Pending *p) {
   World *w = &s->w;
   Ant *a = p->ant;
   int i = antWorld_index(w, p->x, p->y);
-  if(p->act==antConfig_OP_MOVE) i_antEngine_debug(s,antEngine_DEBUG_MOVE,a,0,a->tile,p->dir,
-      i>=0 && !w->blocked[i] && w->occupied[i]<0 && p->dir!=4,0);
+  if(p->act==antConfig_OP_MOVE) i_antEngine_debug(s,antEngine_DEBUG_MOVE,a,0,a->tile,i,
+      i>=0 && !w->blocked[i] && w->occupied[i]<0 && i!=a->tile,0);
   if (i < 0 || w->blocked[i]) return;
   Ant *target = w->occupied[i] < 0 ? NULL : s->slots[w->occupied[i]];
   double size = a->cls->size, amount;
   switch (p->act) {
     case antConfig_OP_MOVE:
-      if (p->dir == 4 || target) return;
+      if (i == a->tile || target) return;
       w->occupied[a->tile] = -1; w->occupied[i] = a->slot; a->tile = i; s->m.moves++; s->teamStats[a->team].metrics.moves++;
-      s->moves[s->nmoves++] = (Visual){ a->id, a->team, p->x, p->y, 0 };
       break;
     case antConfig_OP_HARVEST:
       amount = fmin(fmin(floor(s->c.harvest * size), w->energy[i]), size - a->energy);
@@ -448,8 +447,8 @@ static inline void i_antEngine_commitAction(Sim *s, const Pending *p) {
       i_antEngine_debug(s,antEngine_DEBUG_STEAL,a,0,target->id,i,amount,0);
       break;
     case antConfig_OP_SPAWN: {
-      if (target || p->dir == 4 || s->live >= s->c.maxAnts) return;
-      double extra = antAsm_spawnCost(&s->colony[a->team]->classes[p->classIndex], &s->c) - s->c.costs[antConfig_OP_SPAWN];
+      if (target || i == a->tile || s->live >= s->c.maxAnts) return;
+      double extra = antAsm_constructionCost(&s->colony[a->team]->classes[p->classIndex], &s->c);
       if (a->energy < extra) return;
       Ant *child = i_antEngine_addAnt(s, a->team, p->classIndex, i, s->cycle + 1);
       if (child) {
@@ -461,7 +460,7 @@ static inline void i_antEngine_commitAction(Sim *s, const Pending *p) {
       break;
     }
     case antConfig_OP_SEND:
-      s->casts[s->ncasts++] = (Visual){ a->id, a->team, p->x, p->y, p->value };
+      s->casts[s->ncasts++] = (Broadcast){ a->id, p->x, p->y, p->value };
       i_antEngine_debug(s,antEngine_DEBUG_SEND,a,0,i,0,p->value,0);
       break;
     case antConfig_OP_MARK:
@@ -477,31 +476,20 @@ static inline void i_antEngine_commitAction(Sim *s, const Pending *p) {
   }
 }
 
-/* Sighted ants witness this cycle's successful moves and broadcasts. */
-static inline void i_antEngine_flushVisual(Sim *s) {
-  if (!s->nmoves && !s->ncasts) return;
+/* Deliver broadcasts to receivers within their own radius after movement. */
+static inline void i_antEngine_flushMessages(Sim *s) {
+  if (!s->ncasts) return;
   {
     int k = 0;
     while (k < s->nants) {
       Ant *a = s->ants[k];
-      int range = a->cls->eyesight;
+      int range = a->cls->radius;
       if(a->alive && range && a->birth<=s->cycle) {
       int x = a->tile % s->w.width, y = a->tile / s->w.width;
       {
         int i = 0;
-        while (i < s->nmoves) {
-          const Visual *e = &s->moves[i];
-          if(e->id!=a->id && abs(e->x-x)<=range && abs(e->y-y)<=range) {
-          if (a->sensing.len == a->sensing.cap) i_antEngine_queuePop(&a->sensing);
-          i_antEngine_queuePush(&a->sensing, (Event){ { e->x, e->y, e->team == a->team ? 1 : 2 } });
-          }
-          i++;
-        }
-      }
-      {
-        int i = 0;
         while (i < s->ncasts) {
-          const Visual *e = &s->casts[i];
+          const Broadcast *e = &s->casts[i];
           if(e->id!=a->id && abs(e->x-x)<=range && abs(e->y-y)<=range) {
           if (a->inbox.len < a->inbox.cap) {
             i_antEngine_queuePush(&a->inbox, (Event){ { e->x, e->y, e->value } });
@@ -547,7 +535,7 @@ static inline void i_antEngine_finishIfNeeded(Sim *s) {
 
 static inline int antEngine_tick(Sim *s) {
   if (s->over || s->failed) return 0;
-  s->nmoves = s->ncasts = 0;
+  s->ncasts = 0;
   i_antEngine_unmark(s);
   int n = 0, hasBuild=0;
   {
@@ -587,10 +575,6 @@ static inline int antEngine_tick(Sim *s) {
             k++;
           }
         }
-        if (p->popSense) {
-          i_antEngine_debug(s,antEngine_DEBUG_SENSE,a,instruction->line,0,0,a->sensing.items[a->sensing.head].v[2],0);
-          i_antEngine_queuePop(&a->sensing);
-        }
         if (p->popInbox) {
           i_antEngine_debug(s,antEngine_DEBUG_RECV,a,instruction->line,-1,0,a->inbox.items[a->inbox.head].v[2],0);
           i_antEngine_queuePop(&a->inbox);
@@ -620,7 +604,7 @@ static inline int antEngine_tick(Sim *s) {
       i++;
     }
   }
-  i_antEngine_flushVisual(s);
+  i_antEngine_flushMessages(s);
   int out = 0;
   {
     int k = 0;
@@ -658,6 +642,10 @@ static inline void *i_antEngine_alloc(Sim *s,size_t n) {
 /* Takes ownership of an initialized world, including on allocation failure. */
 static inline Sim *antEngine_new(IAllocator allocator,const Colony *a,const Colony *b,
     const Config *cfg,World world,const char *seed,char *err,size_t errsz) {
+  if(antAsm_constructionCost(&a->classes[a->queen],cfg)>antConfig_QUEENBUDGET ||
+      (b && antAsm_constructionCost(&b->classes[b->queen],cfg)>antConfig_QUEENBUDGET)) {
+    antWorld_free(&world); snprintf(err,errsz,"starting class exceeds construction budget"); return NULL;
+  }
   Sim *s=allocator.alloc(allocator.heap,sizeof *s,__func__);
   if(!s) { antWorld_free(&world); snprintf(err,errsz,"out of memory"); return NULL; }
   memset(s,0,sizeof *s);
@@ -674,7 +662,7 @@ static inline Sim *antEngine_new(IAllocator allocator,const Colony *a,const Colo
     }
     team++;
   }
-  s->chunkSize=sizeof(Ant)+(size_t)(cfg->inboxCapacity+cfg->capacity)*sizeof(Event)+(size_t)mem*sizeof(double);
+  s->chunkSize=sizeof(Ant)+(size_t)cfg->inboxCapacity*sizeof(Event)+(size_t)mem*sizeof(double);
   s->chunkSize=(s->chunkSize+7)/8*8;
   size_t poolSize=sizeof(Pool)+(size_t)room*s->chunkSize;
   s->poolBuffer=i_antEngine_alloc(s,poolSize);
@@ -684,13 +672,12 @@ static inline Sim *antEngine_new(IAllocator allocator,const Colony *a,const Colo
   s->freeSlots=i_antEngine_alloc(s,(size_t)room*sizeof *s->freeSlots);
   s->pending=i_antEngine_alloc(s,(size_t)s->cap*sizeof *s->pending);
   s->order=i_antEngine_alloc(s,(size_t)s->cap*sizeof *s->order);
-  s->moves=i_antEngine_alloc(s,(size_t)s->cap*sizeof *s->moves);
   s->casts=i_antEngine_alloc(s,(size_t)s->cap*sizeof *s->casts);
   s->marked=i_antEngine_alloc(s,(size_t)s->w.n*sizeof *s->marked);
   s->isMarked=i_antEngine_alloc(s,(size_t)s->w.n);
   if(!s->poolBuffer || pool_new(poolSize,s->chunkSize,s->poolBuffer)!=status_OK ||
       !s->ants || !s->slots || !s->freeSlots || !s->pending || !s->order ||
-      !s->moves || !s->casts || !s->marked || !s->isMarked) {
+      !s->casts || !s->marked || !s->isMarked) {
     snprintf(err,errsz,"out of memory"); antEngine_free(s); return NULL;
   }
   memset(s->isMarked,0,(size_t)s->w.n);
@@ -736,7 +723,7 @@ static inline void antEngine_free(Sim *s) {
   if(!s) return;
   IAllocator a=s->allocator;
   void *items[]={s->poolBuffer,s->ants,s->slots,s->freeSlots,s->pending,s->order,
-    s->moves,s->casts,s->marked,s->isMarked};
+    s->casts,s->marked,s->isMarked};
   size_t i=0;
   while(i<sizeof items/sizeof *items) { if(items[i]) a.free(a.heap,items[i]); i++; }
   antWorld_free(&s->w);

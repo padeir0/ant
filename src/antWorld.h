@@ -19,8 +19,6 @@ typedef struct {
 static inline int antWorld_index(const World *w, int x, int y) {
   return x < 0 || y < 0 || x >= w->width || y >= w->height ? -1 : y * w->width + x;
 }
-#define antWorld_DX(d) ((d) % 3 - 1)
-#define antWorld_DY(d) ((d) / 3 - 1)
 #define antWorld_MAXTILES (96 * 96)
 #define i_antWorld_SQRT1_2 0.70710678118654752440
 
@@ -71,13 +69,13 @@ static inline double i_antWorld_noise(const Perlin *n, double x, double y) {
 static inline int i_antWorld_neighbors(const World *w, int i, int *out) {
   int x = i % w->width, y = i / w->width, n = 0;
   {
-    int d = 0;
-    while (d < 9) {
-      if(d!=4) {
-        int j = antWorld_index(w, x + antWorld_DX(d), y + antWorld_DY(d));
-        if (j >= 0 && !w->blocked[j]) out[n++] = j;
+    int dx=-1,dy=-1;
+    while(dy<=1) {
+      if(dx || dy) {
+        int j=antWorld_index(w,x+dx,y+dy);
+        if(j>=0 && !w->blocked[j]) out[n++]=j;
       }
-      d++;
+      if(++dx>1) { dx=-1; dy++; }
     }
   }
   return n;

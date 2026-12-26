@@ -7,6 +7,12 @@ tmp=$(mktemp -d);trap 'rm -rf "$tmp"' EXIT
 ./ant match examples/starter examples/forager --maps maps/open-harvest.antmap --cycles 100 --snap "$tmp/game.snap" --every 20 --debug --timeline 10 --json "$tmp/run.json" >/dev/null
 ./ant match examples/starter examples/forager --maps maps/open-harvest.antmap --cycles 100 --json "$tmp/normal.json" >/dev/null
 ./antquery "$tmp/game.snap" info >"$tmp/info"
+cp "$tmp/game.snap" "$tmp/v1.snap"
+printf ANTSNAP1 | dd of="$tmp/v1.snap" bs=8 count=1 conv=notrunc status=none
+if ./antquery "$tmp/v1.snap" info;then exit 1;fi
+./ant match colonies/watchers colonies/myrmidon --maps maps/open-harvest.antmap --cycles 20 --snap "$tmp/radius.snap" --every 20 >/dev/null
+./antquery "$tmp/radius.snap" --cycle 0 around 1 >"$tmp/radius-around"
+./antquery "$tmp/radius.snap" --cycle 0 visible 1 >"$tmp/radius-visible"
 ./antquery "$tmp/game.snap" --cycle 20 around 1 >"$tmp/around"
 ./antquery "$tmp/game.snap" --cycle 20 ant 1 >"$tmp/stored"
 ./antquery "$tmp/game.snap" --cycle 20 --replay ant 1 >"$tmp/replay"
@@ -26,8 +32,8 @@ node - "$tmp" <<'JS'
 const assert=require('node:assert/strict'),fs=require('fs'),dir=process.argv[2];
 const read=f=>JSON.parse(fs.readFileSync(dir+'/'+f));
 const normal=read('normal.json'),record=read('run.json');delete record.timeline;assert.deepEqual(record,normal);
-assert.equal(read('info').cycles.length,6);assert.equal(read('around').tiles.length,9);
+assert.equal(read('info').cycles.length,6);assert.equal(read('radius-around').tiles.length,25);assert.equal(read('radius-visible').radius,2);assert.equal(read('around').tiles.length,9);assert.deepEqual(read('around').tiles[0].dx,-1);assert(!Object.hasOwn(read('stored').ant??read('stored'),'sensing'));
 const teams=normal.teams;assert.equal(read('profile').lines.reduce((n,e)=>n+e.fees,0),Object.values(teams[0].fees).reduce((a,b)=>a+b,0));
-const inspect=require('./tools/inspect');assert.equal(inspect.standings(read('one.json')).length,8);
+const inspect=require('./tools/inspect');assert.equal(inspect.standings(read('one.json')).length,9);
 console.log('integration tests passed');
 JS

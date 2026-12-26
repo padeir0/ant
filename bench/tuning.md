@@ -1,5 +1,7 @@
 <!-- MIT License — Copyright 2025 Artur Iure Vianna Fernandes -->
-# MVP colony tuning
+# MVP colony tuning (historical Ant 1.0)
+
+These figures precede the Ant 2.0 rule and language revision. They are not current balance results, and the old tunable grids need not match the migrated policies.
 
 The eight stage-26 policies were mechanically ported without changing behavior, then parameterized and retuned. No archived roster or original-source duplicate is shipped. Each colony trained against a frozen copy of its own original policy on its campaign grid at the original cycle cap. Both seats were evaluated for each seed; six training seeds were mvp-train-1, mvp-train-2, mvp-holdout-1, mvp-holdout-2, mvp-train-3, mvp-train-4 (the first two holdout names belong to an earlier exploratory pass and are now training data). Final independent holdout seeds: mvp-check-1 through mvp-check-4.
 

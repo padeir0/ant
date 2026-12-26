@@ -167,6 +167,7 @@ static void ant_value(AntBuffer *b,const AntSnapshot *s,const AntSnapHeader *h,c
   antJson_string(b,class_name(h,a));
   antJson_format(b,",\"x\":%d,\"y\":%d,\"size\":%d,\"energy\":%.17g,\"birth\":%d,\"awake\":%s",
     a->tile%s->world.width,a->tile/s->world.width,a->size,a->energy,a->birth,a->energy>0?"true":"false");
+  antJson_format(b,",\"radius\":%d",h->colonies[a->team].classes[a->classIndex].radius);
   if(details) {
     if(a->sections&antSnap_STATE) {
       antJson_format(b,",\"ip\":%d,\"line\":%d,\"registers\":[",a->ip,a->line);
@@ -179,10 +180,6 @@ static void ant_value(AntBuffer *b,const AntSnapshot *s,const AntSnapHeader *h,c
       antJson_text(b,",\"inbox\":[");
       int i=0; while(i<a->inboxLen) {
         antJson_format(b,"%s[%.17g,%.17g,%.17g]",i?",":"",a->inbox[i].v[0],a->inbox[i].v[1],a->inbox[i].v[2]); i++;
-      }
-      antJson_text(b,"],\"sensing\":["); i=0;
-      while(i<a->sensingLen) {
-        antJson_format(b,"%s[%.17g,%.17g,%.17g]",i?",":"",a->sensing[i].v[0],a->sensing[i].v[1],a->sensing[i].v[2]); i++;
       }
       antJson_text(b,"]");
     } else antJson_text(b,",\"queuesError\":\"not recorded; use --replay\"");
@@ -206,7 +203,7 @@ static int debug_answer(AntBuffer *b,const Recording *r,const Query *q,int cycle
   int profile=!strcmp(q->query,"profile"),energy=!strcmp(q->query,"energy"),visits=!strcmp(q->query,"visits");
   antJson_format(b,"{\"cycle\":%d,",cycle);
   if(!profile && !energy && !visits) antJson_text(b,"\"records\":[");
-  const char *names[]={"exec","birth","death","move","sand","harvest","deposit","steal","mark","send","recv","drop","coma","revive","visit","sense"};
+  const char *names[]={"exec","birth","death","move","sand","harvest","deposit","steal","mark","send","recv","drop","coma","revive","visit"};
   while(reader.pos<reader.size && !reader.failed) {
     DebugEvent e=antSnap_readEvent(&reader);
     int selected=(id<0||id==e.id)&&(q->team<0||q->team==e.team)&&e.cycle<=cycle;
@@ -228,10 +225,8 @@ static int debug_answer(AntBuffer *b,const Recording *r,const Query *q,int cycle
       } else if(visits) {
         if(e.kind==antEngine_DEBUG_VISIT && e.a>=0 && e.a<antWorld_MAXTILES) spent[e.a]++;
         else if(e.kind==antEngine_DEBUG_BIRTH && e.b>=0 && e.a>=0 && e.a<antWorld_MAXTILES) entries[e.a]++;
-        else if(e.kind==antEngine_DEBUG_MOVE && e.value && e.a>=0 && e.b>=0 && e.b<=8) {
-          int w=r->header.world.width;
-          int tile=antWorld_index(&r->header.world,e.a%w+antWorld_DX(e.b),e.a/w+antWorld_DY(e.b));
-          if(tile>=0) entries[tile]++;
+        else if(e.kind==antEngine_DEBUG_MOVE && e.value && e.a>=0 && e.b>=0 && e.b<r->header.world.n) {
+          entries[e.b]++;
         }
       } else if((!strcmp(q->query,"sand")&&e.kind==antEngine_DEBUG_SAND) ||
           (!strcmp(q->query,"history")&&e.kind==antEngine_DEBUG_MOVE&&e.cycle>=cycle-r->header.record.history) ||
@@ -337,32 +332,32 @@ static int answer(AntBuffer *b,Recording *r,const Query *q,char *err,size_t errs
     }
     antJson_text(b,"]");
   } else if(!strcmp(query,"tile") || !strcmp(query,"around")) {
-    int x=0,y=0,dir=0,end=9,team=a?a->team:-1;
+    int x=0,y=0,range=a?h->colonies[a->team].classes[a->classIndex].radius:0,team=a?a->team:-1;
     if(a) { x=a->tile%w->width; y=a->tile/w->width; }
     else {
       if(!numeric(q->arg1,&x)||!numeric(q->arg2,&y)||antWorld_index(w,x,y)<0) { snprintf(err,errsz,"invalid tile"); return 0; }
-      dir=4; end=5;
     }
     antJson_text(b,"\"tiles\":["); int n=0;
-    while(dir<end) {
-      int xx=x+antWorld_DX(dir),yy=y+antWorld_DY(dir),tile=antWorld_index(w,xx,yy);
+    int dx=-range,dy=-range;
+    while(dy<=range) {
+      int xx=x+dx,yy=y+dy,tile=antWorld_index(w,xx,yy);
       int slot=tile<0?-1:w->occupied[tile],occupant=slot<0?-1:s->ants[slot].team;
       TileSense t=antSense_tile(w,tile,team,occupant,s->cycle);
-      antJson_format(b,"%s{\"dir\":%d,\"x\":%d,\"y\":%d,\"food\":%.17g,\"tags\":%.0f,\"obstacles\":%.0f,\"friends\":%.0f,\"enemies\":%.0f,\"mark\":%.17g,\"ttl\":%.17g,\"occupant\":%d}",
-        n++?",":"",dir,xx,yy,t.food,t.tag,antSense_value(t,antAsm_V_NOBSTACLE),antSense_value(t,antAsm_V_NFRIEND),antSense_value(t,antAsm_V_NENEMY),t.mark,t.ttl,slot<0?0:s->ants[slot].id);
-      dir++;
+      antJson_format(b,"%s{\"dx\":%d,\"dy\":%d,\"x\":%d,\"y\":%d,\"food\":%.17g,\"tags\":%.0f,\"obstacles\":%.0f,\"friends\":%.0f,\"enemies\":%.0f,\"mark\":%.17g,\"ttl\":%.17g,\"occupant\":%d}",
+        n++?",":"",dx,dy,xx,yy,t.food,t.tag,antSense_value(t,antAsm_V_NOBSTACLE),antSense_value(t,antAsm_V_NFRIEND),antSense_value(t,antAsm_V_NENEMY),t.mark,t.ttl,slot<0?0:s->ants[slot].id);
+      if(++dx>range) { dx=-range; dy++; }
     }
     antJson_text(b,"]");
   } else if(!strcmp(query,"radius") || !strcmp(query,"area") || !strcmp(query,"visible")) {
     int visible=!strcmp(query,"visible"),area=!strcmp(query,"area");
     if(!visible && !numeric(q->arg2,&distance)) return 0;
-    int range=h->colonies[a->team].classes[a->classIndex].eyesight;
-    if(visible) distance=range>1?range:1;
+    int range=h->colonies[a->team].classes[a->classIndex].radius;
+    if(visible) distance=range;
     int paths[antWorld_MAXTILES],i=0; if(q->metric || area) antSense_paths(w,a->tile,q->block,paths);
     int x=a->tile%w->width,y=a->tile/w->width,n=0,tiles=0,counts[2]={0},awake[2]={0}; double ground=0,energy[2]={0};
     antJson_text(b,area?"\"tiles\":[":"\"ants\":[");
     while(i<w->n) {
-      int d=(q->metric||area)?paths[i]:antSense_square(x,y,i%w->width,i/w->width);
+      int d=(!visible && (q->metric||area))?paths[i]:antSense_square(x,y,i%w->width,i/w->width);
       if(d>=0 && d<=distance) {
         tiles++; ground+=w->energy[i];
         int slot=w->occupied[i];
@@ -378,14 +373,7 @@ static int answer(AntBuffer *b,Recording *r,const Query *q,char *err,size_t errs
       i++;
     }
     antJson_format(b,"],\"tileCount\":%d,\"groundEnergy\":%.17g,\"teamCounts\":[%d,%d],\"awake\":[%d,%d],\"teamEnergy\":[%.17g,%.17g]",tiles,ground,counts[0],counts[1],awake[0],awake[1],energy[0],energy[1]);
-    if(visible) {
-      antJson_text(b,",\"neighbourhood\":["); i=0; n=0;
-      while(i<s->count) { const AntSnapAnt *v=&s->ants[i++]; if(v->id!=a->id && antSense_square(x,y,v->tile%w->width,v->tile/w->width)<=1) antJson_format(b,"%s%d",n++?",":"",v->id); }
-      antJson_text(b,"],\"withinEyesight\":["); i=0;n=0;
-      while(i<s->count) { const AntSnapAnt *v=&s->ants[i++]; if(v->id!=a->id && antSense_square(x,y,v->tile%w->width,v->tile/w->width)<=range) antJson_format(b,"%s%d",n++?",":"",v->id); }
-      antJson_text(b,"]");
-    }
-    if(visible) antJson_format(b,",\"eyesight\":%d,\"note\":\"range occupants are not necessarily sensed; sense reports movements only\"",range);
+    if(visible) antJson_format(b,",\"radius\":%d",range);
   } else { snprintf(err,errsz,"unknown query"); return 0; }
   antJson_text(b,"}"); return 1;
 }

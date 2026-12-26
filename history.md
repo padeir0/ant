@@ -46,3 +46,7 @@ Format: stage: change. Later stages override earlier rules.
 - Stage 25: Bloodhounds settled a food hub, lifetime four-worker cap and owner-coded trails. Stage 26 adjacent mark perception increased harvest but wins fell from 30 to 27/84; rich cave brood restriction won 0/28.
 - Migration from stage 26 commit 065eac3 and the existing C port: root header library, in-memory assembly, ANT allocator headers, array operands, unconditional goto, summaries (TTL ranking), native machine and human interfaces. The eight stage-26 colonies are retained and retuned with shared .tune constants; older archival colonies are excluded. Campaign fixtures and live opponent order are restored. Grazer is campaign-only. Historical state parity was verified before tuning, not asserted afterward.
 - Temporary mechanical conversion of the historical eight colonies verified all 336 golden match rows and all per-game hashes of state sampled every 1,000 cycles. State hash sequence digest for both ports: c022758e58dbe1ab78681eb317b801278b4f187b60d202b6c1abd7e4849441ea. Historical programs not retained.
+
+## Ant 2.0
+
+- Removed movement event sensing; live square sensing with class radius (including blind ants). Offset-pair assembly and receiver-radius broadcasts. Starting-class construction budget 16,000, excluding the spawn fee.

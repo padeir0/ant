@@ -44,9 +44,9 @@ static inline int antCampaign_command(int argc,char **argv) {
   Colony a={0},b={0};
   int solo=!strcmp(parts[4],"solo");
   snprintf(path,sizeof path,"%s/%s",!strcmp(parts[5],"grazer")?"maps/campaign/colonies":"colonies",parts[5]);
-  if(colony_load(&a,argv[4],&c,err,sizeof err) || a.classes[a.queen].size!=16000 ||
+  if(colony_load(&a,argv[4],&c,err,sizeof err) ||
      (!solo && colony_load(&b,path,&c,err,sizeof err))) {
-    fprintf(stderr,"%s\n",*err?err:"campaign queen must have size 16000"); antWorld_free(&w); antAsm_free(&a); antAsm_free(&b); free(manifest); return 2;
+    fprintf(stderr,"%s\n",*err?err:"invalid campaign colony"); antWorld_free(&w); antAsm_free(&a); antAsm_free(&b); free(manifest); return 2;
   }
   uint32_t mapHash=antReport_worldHash(&w);
   Sim *s=antEngine_new(stdAlloc_new(),&a,solo?NULL:&b,&c,w,parts[3],err,sizeof err);

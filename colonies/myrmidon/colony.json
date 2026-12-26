@@ -5,6 +5,7 @@
   "files": [
     "queen.ant",
     "colonist.ant",
-    "forager.ant"
+    "forager.ant",
+    "vault.ant"
   ]
 }

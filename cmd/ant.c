@@ -313,7 +313,7 @@ static void write_json(void) {
   int i=0;
   if(g_ant_ngames==1) game_json(&b,&g_ant_games[0]);
   else {
-    antJson_text(&b,"{\"schema\":1,\"engine\":\"" antReport_VERSION "\",\"games\":[");
+    antJson_text(&b,"{\"schema\":2,\"engine\":\"" antReport_VERSION "\",\"games\":[");
     while(i<g_ant_ngames) { if(i) antJson_text(&b,","); game_json(&b,&g_ant_games[i++]); }
     antJson_text(&b,"]}");
   }
@@ -543,7 +543,7 @@ int main(int argc, char **argv) {
   else load_all(argv[0]);
 
   if (check && g_ant_jsonPath) {
-    AntBuffer b={0}; antJson_text(&b,"{\"schema\":1,\"colonies\":[");
+    AntBuffer b={0}; antJson_text(&b,"{\"schema\":2,\"colonies\":[");
     int i=0;
     while(i<g_ant_ncolonies) {
       if(i) antJson_text(&b,",");
@@ -553,7 +553,7 @@ int main(int argc, char **argv) {
         const Class *c=&g_ant_colonies[i].classes[k];
         if(k) antJson_text(&b,",");
         antJson_text(&b,"{\"name\":"); antJson_string(&b,c->name);
-        antJson_format(&b,",\"size\":%d,\"memory\":%d,\"instructions\":%d,\"spawnCost\":%.17g}",c->size,c->memory,c->ncode,antAsm_spawnCost(c,&g_ant_base)); k++;
+        antJson_format(&b,",\"size\":%d,\"memory\":%d,\"radius\":%d,\"instructions\":%d,\"constructionCost\":%.17g,\"spawnCost\":%.17g,\"queen\":%s}",c->size,c->memory,c->radius,c->ncode,antAsm_constructionCost(c,&g_ant_base),antAsm_spawnCost(c,&g_ant_base),k==g_ant_colonies[i].queen?"true":"false"); k++;
       }
       antJson_text(&b,"]}"); i++;
     }
@@ -571,8 +571,8 @@ int main(int argc, char **argv) {
           int k = 0;
           while (k < g_ant_colonies[i].nclasses) {
             const Class *c = &g_ant_colonies[i].classes[k];
-            printf("  %-14s size %5d  memory %4d  eyesight %d  instructions %3d  spawn cost %6.0f%s\n", c->name, c->size,
-                   c->memory, c->eyesight, c->ncode, antAsm_spawnCost(c, &g_ant_base), k == g_ant_colonies[i].queen ? "  [queen]" : "");
+            printf("  %-14s size %5d  memory %4d  radius %d  instructions %3d  construction %6.0f  spawn cost %6.0f%s\n", c->name, c->size,
+                   c->memory, c->radius, c->ncode, antAsm_constructionCost(c, &g_ant_base), antAsm_spawnCost(c, &g_ant_base), k == g_ant_colonies[i].queen ? "  [queen]" : "");
             k++;
           }
         }

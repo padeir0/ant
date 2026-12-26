@@ -45,13 +45,13 @@ static inline void antSense_paths(const World *w,int start,int antsBlock,int *di
   if(start<0 || start>=w->n) return;
   dist[start]=0; queue[tail++]=start;
   while(head<tail) {
-    int tile=queue[head++],d=0;
-    while(d<9) {
-      int next=antWorld_index(w,tile%w->width+antWorld_DX(d),tile/w->width+antWorld_DY(d));
+    int tile=queue[head++],dx=-1,dy=-1;
+    while(dy<=1) {
+      int next=antWorld_index(w,tile%w->width+dx,tile/w->width+dy);
       if(next>=0 && dist[next]<0 && !w->blocked[next] && (!antsBlock || w->occupied[next]<0)) {
         dist[next]=dist[tile]+1; queue[tail++]=next;
       }
-      d++;
+      if(++dx>1) { dx=-1; dy++; }
     }
   }
 }

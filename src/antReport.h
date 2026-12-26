@@ -8,7 +8,7 @@ See the LICENSE file for more information.
 #include "antEngine.h"
 #include "antJson.h"
 
-#define antReport_VERSION "1.0.0"
+#define antReport_VERSION "2.0.0"
 static inline uint32_t antReport_colonyHash(const Colony *c) {
   uint32_t h=antConfig_hash(antConfig_HASHINIT,c->id); int i=0;
   while(i<c->nclasses) { h=antConfig_hash(antConfig_hash(h,c->classes[i].file),c->classes[i].source); i++; }
@@ -17,7 +17,7 @@ static inline uint32_t antReport_colonyHash(const Colony *c) {
 static inline void antReport_result(AntBuffer *b,const Result *r,const Colony *a,
     const Colony *other,const char *map,const char *seed,int seat,uint32_t mapHash) {
   const Colony *colony[2]={a,other};
-  antJson_text(b,"{\"schema\":1,\"engine\":\"" antReport_VERSION "\",\"seed\":");
+  antJson_text(b,"{\"schema\":2,\"engine\":\"" antReport_VERSION "\",\"seed\":");
   antJson_string(b,seed); antJson_text(b,",\"map\":"); antJson_string(b,map);
   antJson_format(b,",\"mapHash\":\"%08x\",\"seat\":%d,\"cycles\":%d,\"result\":{\"winner\":",mapHash,seat,r->cycles);
   if(r->winner<0) antJson_text(b,"null");
@@ -92,7 +92,7 @@ static inline void antReport_frame(AntBuffer *b,const Sim *s) {
     while(k<8) { antJson_format(b,"%s%.17g",k?",":"",a->reg[k]); k++; }
     antJson_text(b,"],\"memory\":["); k=0;
     while(k<a->cls->memory) { antJson_format(b,"%s%.17g",k?",":"",a->mem[k]); k++; }
-    antJson_format(b,"],\"inbox\":%d,\"sensing\":%d}",a->inbox.len,a->sensing.len);
+    antJson_format(b,"],\"inbox\":%d,\"radius\":%d}",a->inbox.len,a->cls->radius);
     i++;
   }
   antJson_text(b,"],\"stats\":");

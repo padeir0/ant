@@ -1,36 +1,67 @@
 ; MIT License — Copyright 2025 Artur Iure Vianna Fernandes
 .class queen
-.size 16000
-.memory 0
+.size 15884
+.memory 2
+.radius 1
 loop:
     total-energy -> r0
     goto scan if r0
     rand 9 -> r1
-    move r1
+    mod r1, 3 -> [0]
+    sub [0], 1 -> [0]
+    div r1, 3 -> [1]
+    floor [1] -> [1]
+    sub [1], 1 -> [1]
+    move [0], [1]
     goto loop
 scan:
     mov 0 -> r1
     mov 4 -> r2
-    mov food[4] -> r3
+    mov food[0, 0] -> r3
 next:
-    set-g food[r1], r3 -> r4
-    set-e tags[r1], GROUND -> r5
+    mod r1, 3 -> [0]
+    sub [0], 1 -> [0]
+    div r1, 3 -> [1]
+    floor [1] -> [1]
+    sub [1], 1 -> [1]
+    set-g food[[0], [1]], r3 -> r4
+    mod r1, 3 -> [0]
+    sub [0], 1 -> [0]
+    div r1, 3 -> [1]
+    floor [1] -> [1]
+    sub [1], 1 -> [1]
+    set-e tags[[0], [1]], GROUND -> r5
     mul r4, r5 -> r4
     goto select if r4
     goto advance
 select:
     mov r1 -> r2
-    mov food[r1] -> r3
+    mod r1, 3 -> [0]
+    sub [0], 1 -> [0]
+    div r1, 3 -> [1]
+    floor [1] -> [1]
+    sub [1], 1 -> [1]
+    mov food[[0], [1]] -> r3
 advance:
     add 1, r1 -> r1
     set-l r1, 9 -> r4
     goto next if r4
-    move r2
+    mod r2, 3 -> [0]
+    sub [0], 1 -> [0]
+    div r2, 3 -> [1]
+    floor [1] -> [1]
+    sub [1], 1 -> [1]
+    move [0], [1]
     harvest
     enemy-count -> r0
     goto defend if r0
     goto loop
 defend:
     rand 9 -> r1
-    attack r1
+    mod r1, 3 -> [0]
+    sub [0], 1 -> [0]
+    div r1, 3 -> [1]
+    floor [1] -> [1]
+    sub [1], 1 -> [1]
+    attack [0], [1]
     goto loop

@@ -1,7 +1,7 @@
 <!-- MIT License — Copyright 2025 Artur Iure Vianna Fernandes -->
 # Ant
 
-A compact, self-contained programmable-ant simulation. One C99 engine, two interfaces: a native machine-oriented CLI and a human browser editor. Eight current competitors, fourteen campaign levels, no archived colonies or duplicate JS simulation.
+A compact, self-contained programmable-ant simulation. One C99 engine, two interfaces: a native machine-oriented CLI and a human browser editor. Nine current competitors, fourteen campaign levels, no archived colonies or duplicate JS simulation.
 
 ## Build and play
 
@@ -25,7 +25,13 @@ node tools/inspect.js standings results.json
 ./ant campaign submit 1 examples/starter
 ```
 
-Use `--seat 1` to reverse a match, `--cycles N` for a cap, `--set costs.move=5` for rules. `--maps` accepts CSV names `rich-cave,desert,maze` or fixed files. `--csv FILE` produces a row per match; `--json -` produces only JSON. `ant help` lists flags. Campaign grids, seeds and opponent order are original; the stage-26 opponents are ported and retuned. The default tournament uses the eight current colonies; Grazer is campaign-only.
+Use `--seat 1` to reverse a match, `--cycles N` for a cap, `--set costs.move=5` for rules. `--maps` accepts CSV names `rich-cave,desert,maze` or fixed files. `--csv FILE` produces a row per match; `--json -` produces only JSON. `ant help` lists flags. Campaign grids, seeds and opponent order are original; colonies are migrated to Ant 2.0. Historical balance results are not comparable. The default tournament uses the nine current colonies; Grazer is campaign-only.
+
+## Ant 2.0: live sensing
+
+`.radius 0` (default) is blind except for the ant's own tile. Radius R permits current-cycle reads of arrays such as `food[dx,dy]` across a square of side 2R+1; all summary instructions cover that square. Physical actions still use adjacent offsets, e.g. `move 1, -1`. The movement-event queue and directional codes are removed. Broadcasts are received within the receiver's radius. Construction costs include 100·R³, and starting classes must fit the 16,000 budget without the spawn attempt fee.
+
+Version 1 assembly, rule overrides and snapshots are not compatible. Browser colonies use a new versioned storage key; old source remains in browser storage. Campaign progress and maps are retained. Map files are unchanged. The old stage-26 parity benchmark must be run on the Ant 1.x engine.
 
 ## Tune parameters
 
@@ -75,10 +81,10 @@ Recording options: `--every N`, `--cycles-range A:B`, `--sections state,queues,d
 | src/alloc/ | Linear and pool allocators; MIT license |
 | cmd/ | native file I/O, matches, tournaments, queries, server, Wasm bridge |
 | web/ | UI and map editing, no simulation |
-| maps/, colonies/ | eight current colonies, campaign grids and opponent |
+| maps/, colonies/ | nine current colonies, campaign grids and opponent |
 | tests/, bench/ | portable tests and external stage-26 comparison |
 | spec.md, history.md, tips.md | rules and condensed historical knowledge |
 
-`make test` runs strict compiler and integration tests; `ASAN_OPTIONS=detect_leaks=0 make test` only if leak sanitizer is unsupported. `node tests/ui.js` requires Playwright and a usable Chromium (override CHROMIUM). `make wasm && node tests/wasm.js` compares frames with native. `bench/compare.sh PATH-TO-ANT-GAME` compares stage-26 JS to C using temporary converted colonies.
+`make test` runs strict compiler and integration tests; `ASAN_OPTIONS=detect_leaks=0 make test` only if leak sanitizer is unsupported. `node tests/ui.js` requires Playwright and a usable Chromium (override CHROMIUM). `make wasm && node tests/wasm.js` compares frames with native. The historical `bench/compare.sh` requires the Ant 1.x engine; its parity assertions are invalid for Ant 2.0.
 
 See [vibe-readme.md](vibe-readme.md) for AI workflows and [migration-report.md](migration-report.md) for validation and limitations.

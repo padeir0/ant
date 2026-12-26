@@ -1,14 +1,14 @@
 # Myrmidon
 
-A three-class, locally controlled colony for Ant 1.0.0. Its objective is to maximize retained team energy while winning adjacent fights and expanding into accessible resource patches.
+A locally controlled colony, migrated to Ant 2.0. A blind vault class is available; the colonist uses `.tune TUNE_VAULT_PERCENT 0 0 100 25` to choose its birth fraction. The default 0 retains the stronger sighted-only strategy; set it to 25 to experiment with 25% blind vault births. Vaults save construction energy but cannot defend or navigate. The historical validation below refers to Ant 1.0.0 and is not a claim about the new rules. Its objective is to maximize retained team energy while winning adjacent fights and expanding into accessible resource patches.
 
 ## Policy
 
-- **Queen (16,000):** mobile breeder; spawns 6,000-energy colonists on the highest-food available adjacent tile when local resources and energy reserve justify birth.
+- **Queen (budget-constrained):** mobile breeder; spawns 6,000-energy colonists on the highest-food available adjacent tile when local resources and energy reserve justify birth.
 - **Colonist (6,000):** mobile breeder and sand clearer; spawns 3,000-energy storage/foraging workers on the lowest-food available adjacent tile, leaving rich tiles for active gatherers.
 - **Forager (3,000):** normally remains stationary at high energy, gathers nearby food when depleted, and defends the colony.
 - **Exploration:** persistent heading plus a 31-slot hashed coordinate cache, greedy accessible local food, occasional sand relocation, and dry-step budgets with periodic retries. Failed births trigger backoff.
-- **Combat:** adjacent targets are repeatedly attacked in two-instruction bursts, then rechecked. No sensing queues, external inputs, changes to the engine, or special handling of specific rivals.
+- **Combat:** adjacent targets are repeatedly attacked in two-instruction bursts, then rechecked. Uses radius-1 live sensing, no movement event queues or external inputs, changes to the engine, or special handling of specific rivals.
 
 ## Independent validation
 

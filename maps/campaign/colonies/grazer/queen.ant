@@ -1,20 +1,26 @@
 .class queen
-.size 16000
-.memory 0
+.size 15898
+.memory 2
+.radius 1
 
-mov 9 -> r6
-mov 0 -> r5
-mov 15900 -> r4
+    mov 9 -> r6
+    mov 0 -> r5
+    mov 15798 -> r4
 loop:
-energy -> r0
-set-l r0, r4 -> r1
-set-g food[4], r5 -> r2
-mul r1, r2 -> r1
-goto eat if r1
-rand r6 -> r3
-set-e r3, r5 -> r1
-move r3
+    energy -> r0
+    set-l r0, r4 -> r1
+    set-g food[0, 0], r5 -> r2
+    mul r1, r2 -> r1
+    goto eat if r1
+    rand r6 -> r3
+    set-e r3, r5 -> r1
+    mod r3, 3 -> [0]
+    sub [0], 1 -> [0]
+    div r3, 3 -> [1]
+    floor [1] -> [1]
+    sub [1], 1 -> [1]
+    move [0], [1]
     goto loop
 eat:
-harvest
+    harvest
     goto loop

@@ -93,8 +93,8 @@ static inline const char *antWeb_start(AntWeb *web,const char *payload) {
         if(ok) { c.width=w.width;c.height=w.height; if(info.cycles && !*cycles)c.maxCycles=info.cycles; }
       }
       if(ok) {
-        if((b.count && w.queens[1]<0) || (!b.count && web->colonies[0].classes[web->colonies[0].queen].size!=16000)) {
-          snprintf(err,sizeof err,"duels require two starts; solo requires a 16000-size queen"); antWorld_free(&w); ok=0;
+        if(b.count && w.queens[1]<0) {
+          snprintf(err,sizeof err,"duels require two starts"); antWorld_free(&w); ok=0;
         } else {
           web->sim=antEngine_new(stdAlloc_new(),&web->colonies[0],b.count?&web->colonies[1]:NULL,&c,w,seed,err,sizeof err);
           ok=web->sim!=NULL;

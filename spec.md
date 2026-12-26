@@ -1,5 +1,5 @@
 <!-- MIT License — Copyright 2025 Artur Iure Vianna Fernandes -->
-# Ant — specification 1.0
+# Ant — specification 2.0
 
 Players program ant colonies in assembly. A shared C engine drives the terminal and browser. The simulation is deterministic and independent of rendering and playback speed.
 
@@ -7,7 +7,7 @@ Players program ant colonies in assembly. A shared C engine drives the terminal 
 
 - Rectangular grid, no wrapping, eight-neighbor movement; diagonals need no corner clearance.
 - A tile is ground, **rock** (static) or **sand** (movable); both block movement. It holds at most one ant, ground energy, and one mark with a lifetime. Energy and marks belong to the coordinates and stay when sand moves over them.
-- An ant has: team, class, body size (energy capacity and birth energy), energy, position, birth cycle, stable ID, 8 registers, private memory, instruction pointer, sensing FIFO, inbox FIFO. All numeric state starts at zero.
+- An ant has: team, class, body size (energy capacity and birth energy), energy, position, birth cycle, stable ID, 8 registers, private memory, instruction pointer, inbox FIFO. All numeric state starts at zero.
 - Energy is the only resource; there is no HP. Numbers in registers and memory are binary64; energy, sizes and addresses are integers.
 - A colony is a set of class files plus a designated starting class (the queen). Each side starts with one queen at full energy. Code is shared per class; VM state is private.
 - **Coma:** at 0 energy an ant stays on its tile, does not execute, and its instruction pointer resets to 0. Registers, memory and queues survive. A transfer revives it; an attack on it while at 0 removes it.
@@ -19,7 +19,7 @@ Players program ant colonies in assembly. A shared C engine drives the terminal 
 3. Commit private state and charge fees, using start-of-cycle energy for affordability.
 4. Commit builds: larger first, then younger, then lower ID; one per source and destination.
 5. Commit other actions: **smaller first, then younger, then lower ID**. Each is validated against the working world. A removed ant's action is cancelled; an ant now at 0 energy still commits.
-6. Deliver movement sightings and messages. Advance the cycle and check victory.
+6. Deliver messages. Advance the cycle and check victory.
 
 An unaffordable instruction takes all remaining energy, has no effect and does not advance. A runtime fault charges the fee and advances, with no writes or queue pops, and is logged.
 
@@ -33,7 +33,7 @@ Checked after each full commit.
 
 ## 4. Economy
 
-**Spawn cost** = `ceil(50 + size + 0.03·memory² + 0.005·instructions² + 20·eyesight³)`. The 50 is the attempt fee, charged even on failure; the rest is paid only on success. The child has `size` energy, needs a free unblocked adjacent tile, and first acts next cycle.
+**Construction cost** = `ceil(size + 0.03·memory² + 0.005·instructions² + 100·radius³)`. A spawn pays this cost on success, in addition to the 50-energy attempt fee (charged even on failure). Every designated starting class must have construction cost at most 16,000, excluding the attempt fee; its starting energy is its body size, not this budget. The child has `size` energy, needs a free unblocked adjacent tile, and first acts next cycle.
 
 **Fees per instruction:**
 
@@ -45,16 +45,16 @@ Checked after each full commit.
 | `spawn` (attempt) | 50 |
 | `build` | 30 |
 | `mark` | 1 + `ceil(0.04·TTL)` |
-| `sense`, `send`, `recv`, `read` | 1 |
+| `send`, `recv`, `read` | 1 |
 | all others | 0 |
 
 Failed and blocked actions still pay.
 
 **Transfer limits** (acting ant's size `s`): harvest `floor(0.30·s)`, attack `floor(0.65·s)`, deposit `floor(0.70·s)`. Transfers are also limited by source energy and receiver room.
 
-**Limits:** size 1–20,000; memory 0–1,024; 1–512 instructions per class; 24 classes per colony; 256 living ants in the whole match; eyesight 0–8; mark TTL 1–1,200; sensing queue 64; inbox 16.
+**Limits:** size 1–20,000; memory 0–1,024; 1–512 instructions per class; 24 classes per colony; 256 living ants in the whole match; sensing radius 0–8; mark TTL 1–1,200; inbox 16.
 
-All values above are configurable and validated; fees may be 0.
+Rules coefficients and limits are configurable and validated; the starting-class budget is fixed at 16,000. Fees may be 0.
 
 ## 5. Language
 
@@ -62,7 +62,7 @@ All values above are configurable and validated; fees may be 0.
 .class scout
 .size 250
 .memory 4
-.eyesight 0          ; optional, default 0
+.radius 1            ; optional, default 0 (blind)
 .const LIMIT 100
 .tune REFUEL 900 700 1100 100 ; global grid parameter
 .enum SEEK, RETURN   ; 0, 1, ...
@@ -71,8 +71,11 @@ start:
     energy -> [0]
     set-l [0], LIMIT -> r2
     goto refuel if r2
-    rand 9 -> r1
-    move r1
+    rand 3 -> r1
+    sub r1, 1 -> r1
+    rand 3 -> r2
+    sub r2, 1 -> r2
+    move r1, r2
     goto start
 refuel:
     harvest
@@ -82,20 +85,15 @@ refuel:
 - One instruction per line; `;` or `#` comments; `label:` may precede an instruction. Falling off the end wraps to the start.
 - Class, label and constant names are case-sensitive; opcodes and registers are not.
 - `.tune NAME INITIAL MIN MAX STEP` declares a colony-wide read-only numeric constant, available in every class regardless of declaration order. Names must be unique and cannot collide with builtins, registers, labels or constants. STEP > 0; INITIAL and MAX lie on the finite grid starting at MIN. At most 128 parameters, 1,000,001 points per grid. Tunables substitute as immediate operands (including array indices and memory addresses), not class metadata. The native tuner searches these grids without changing VM semantics.
-- **Value operand:** literal, constant, `r0`–`r7`, a read-only tile array, or `[x]` memory (x = literal, constant or register; no nesting or arithmetic).
+- **Value operand:** literal, constant, `r0`–`r7`, a read-only tile array with two offsets, or `[x]` memory (x = literal, constant or register; no nesting or arithmetic).
 - **Destination:** `r0`–`r7` or `[x]`. Multiple destinations must be distinct.
 - All inputs and addresses are read before any write.
-- Faults: address out of range, non-finite result, invalid direction or operand. Static errors are rejected at assembly.
+- Faults: address out of range, non-finite result, invalid offset or operand. Static errors are rejected at assembly.
 - Built-in constants: `EMPTY = -2147483648`, `GROUND 0`, `FRIEND 1`, `ENEMY 2`, `ROCK`/`OBSTACLE 3`, `OUTSIDE 4`, `SAND 5`.
 
-### Directions
+### Offsets
 
-| 0 top-left | 1 top | 2 top-right |
-|---|---|---|
-| 3 left | 4 here | 5 right |
-| 6 bottom-left | 7 bottom | 8 bottom-right |
-
-Aliases: `nw n ne w stay e sw s se`. A direction may also be any value operand equal to 0–8. x grows rightward, y downward.
+Coordinates increase rightward (x) and downward (y). Tile arrays and physical actions use relative pairs `dx,dy`; (0,0) is the ant's own tile. Physical action components must be integers from -1 to 1, regardless of sensing radius. Direction codes and aliases are not supported.
 
 ### Instructions
 
@@ -109,32 +107,31 @@ Aliases: `nw n ne w stay e sw s se`. A direction may also be any value operand e
 | `goto LABEL`, `goto LABEL if a` | Unconditional jump; conditional jump when nonzero |
 | `rand n -> d` | Seeded integer in [0, n) |
 | `energy -> d`, `position -> x, y` | Own state |
-| `obstacle-count -> d`, `friend-count -> d`, `enemy-count -> d` | Number among the eight neighbours; outside counts as obstacle |
-| `total-energy -> d`, `total-marks -> d` | Sum of ground energy, count of marked tiles, including here |
-| `strongest-mark -> direction, value`, `weakest-mark -> direction, value` | Longest / shortest remaining TTL. Ties lowest direction. No mark: 4, EMPTY |
+| `obstacle-count -> d`, `friend-count -> d`, `enemy-count -> d` | Number within the sensing square, excluding self; outside counts as obstacle |
+| `total-energy -> d`, `total-marks -> d` | Sum of ground energy, count of marked tiles within the sensing square, including here |
+| `strongest-mark -> dx, dy, value`, `weakest-mark -> dx, dy, value` | Longest / shortest remaining TTL within radius. Ties row-major (dy, then dx). No mark: 0, 0, EMPTY |
 | `dist x1, y1, x2, y2 -> d` | Euclidean distance |
 | `inner x1, y1, x2, y2 -> d` | Dot product |
 | `scale x, y, k -> dx, dy` | Scale vector |
 | `vecSum x1, y1, x2, y2 -> dx, dy` | Add vectors |
 | `vecSub x1, y1, x2, y2 -> dx, dy` | First minus second |
-| `dirTo x1, y1, x2, y2 -> d` | Direction from first point to second, by signs |
+| `dirTo x1, y1, x2, y2 -> dx, dy` | Componentwise sign of target minus source (one-tile step, not pathfinding) |
 | `colinear x1, y1, x2, y2, tol -> d` | 1 if absolute determinant ≤ tol (tol ≥ 0) |
 | `clamp v, lo, hi -> d` | Bound v; fault if lo > hi |
-| `move dir` | Step to an empty unblocked tile; `here` is a paid no-op |
+| `move dx, dy` | Step to an empty unblocked tile; (0,0) is a paid no-op |
 | `harvest` | Take ground energy under self |
-| `deposit dir, a` | Give `a` (integer ≥ 0) to the ant there; to the ground if empty or `here` |
-| `attack dir` | Steal from an adjacent ant, friend or foe; removes a comatose one |
-| `spawn CLASS, dir` | Create a child |
-| `build from, to` | Move adjacent sand to an empty unblocked adjacent tile; size ≥ 2,200; neither is `here` |
+| `deposit dx, dy, a` | Give `a` (integer ≥ 0) to the ant there; to the ground if empty or (0,0) |
+| `attack dx, dy` | Steal from an adjacent ant, friend or foe; removes a comatose one |
+| `spawn CLASS, dx, dy` | Create a child |
+| `build fx, fy, tx, ty` | Move adjacent sand to an empty unblocked adjacent tile; size ≥ 2,200; neither offset is (0,0) |
 | `mark a, ttl` | Write on own tile; visible from the next cycle for `ttl` cycles; `EMPTY` clears |
 | `read -> d` or `read -> d, t` | Own tile's mark and remaining lifetime |
 | `send a` | Broadcast a number (not `EMPTY`) |
 | `recv -> x, y, a` | Pop a message with sender position; empty gives (-1, -1, EMPTY) |
-| `sense -> x, y, tag` | Pop a movement sighting; empty gives (-1, -1, OUTSIDE) |
 
 ## 6. Perception and communication
 
-**Touch (free, all ants):** seven read-only arrays, indexed by direction code 0–8 (including here=4). Indices may be an integer literal, constant, register, or private memory reference `[x]`, e.g. `food[[0]]`. No further nesting. Literal invalid indices are assembly errors; computed invalid indices fault. Writes are rejected. Values come from the start of the cycle, irrespective of eyesight.
+**Sensing (fresh, square radius, ignores walls):** seven read-only arrays indexed by relative coordinates, e.g. `food[-2,1]` or `food[[0],r1]`. Each offset is a literal, constant, register or private-memory reference, with no nested tile arrays. Both components must be integers in [-radius, radius]; literal violations are assembly errors, computed violations fault. A blind ant (radius 0) reads only (0,0); outside-map tiles use OUTSIDE and zero food/TTL. All reads observe start-of-cycle state, not an event history. Increased radius costs 100·radius³ at construction (0, 100, 800, 2700, ...). Radius is class metadata, fixed for the ant's lifetime.
 
 | Array | Value |
 |---|---|
@@ -145,12 +142,9 @@ Aliases: `nw n ne w stay e sw s se`. A direction may also be any value operand e
 | `marks[i]` | Mark value, EMPTY if absent |
 | `ttls[i]` | Remaining lifetime or 0 |
 
-Marks have no owner. Summary instructions have a base fee of zero and take one cycle. Old directional scalar observations and the separate memory read/write opcodes are not supported. Use `mov` for all private memory transfers.
+Marks have no owner. Summaries cover the entire sensing square; counts exclude the observer and totals/mark searches include the center. Each instruction still takes one cycle. Summary instructions and direct array reads have zero base fee. Use `mov` for private memory transfers.
 
-**Eyesight (square radius, ignores walls):**
-- `sense` receives only other ants' successful moves ending within range: destination and FRIEND/ENEMY. Full queue drops the oldest.
-- `send` reaches every ant, friend or enemy, that sees the sender's position; blind ants can send but not receive. Full inbox drops the new message.
-- Delivery uses positions after movement. Newborns do not receive that cycle's events. Nothing is readable before the next cycle.
+**Messaging:** `send` reaches every other existing ant (friend or enemy) whose own sensing radius includes the sender, based on positions after movement; no wall occlusion. Blind ants may send but cannot receive from another tile. Full inbox drops the new message. Newborns do not receive until their next cycle. Delivered messages are readable next cycle and retain the sender's position at broadcast time.
 
 ## 7. Maps
 
@@ -187,13 +181,13 @@ map:
 
 Rectangular map, 1–96 tiles per dimension. Characters: . ground, # rock, % sand, 0/1 start positions, a–z food levels. Additional lines `at X Y AMOUNT` set specific energy amounts (coordinates zero-based). Exactly one start 0 required; duel requires start 1. Unusual connectivity is legal. Explicit CLI `--cycles` overrides a fixed map cap.
 
-Campaign fixtures preserve all 14 original grids, seeds and solo/duel goals. Starting queen size 16,000. Solo: survive until cap and net-deplete at least half the ground energy. Duel: win with no faults. Submit unlocks the next level. Because prior colonies were deliberately deleted, fresh example opponents replace them; difficulty ranking is not preserved. Manifest: `maps/campaign/manifest.txt`.
+Campaign fixtures preserve all 14 original grids, seeds and solo/duel goals. Starting class construction budget 16,000 (excluding attempt fee), as in all matches. Solo: survive until cap and net-deplete at least half the ground energy. Duel: win with no faults. Submit unlocks the next level. Because prior colonies were deliberately deleted, fresh example opponents replace them; difficulty ranking is not preserved. Manifest: `maps/campaign/manifest.txt`.
 
 ## 9. Native and browser contracts
 
 - Native `ant match|tournament|check|campaign|serve` and `antquery`; no JavaScript simulator. Input colonies consist of `colony.json` (id/name/queen/files) and class files. The C library takes in-memory sources.
 - `ant serve` uses a single in-memory session, localhost 127.0.0.1 only. Host/Origin checks; saves under colonies/ and maps/ using confined directory handles.
 - Emscripten compiles the same headers into embedded Wasm. The root index uses relative static paths; GitHub Actions builds and deploys the complete site. No historical profiles or tournament archives.
-- JSON schema 1: report version, map/colony hashes, seed, seat, result, per-team energy/count/awake, births, deaths, peak, faults, opcode counts and fees, optional timeline.
-- Snapshot format 1: magic ANTSNAP1; records H (inputs and settings, initial world and sources), S (cycle, result, sparse world, all ants, optional state/queues), D (debug events), I (index of cycle and offset). Prefix: type byte, little-endian u32 payload length and u32 FNV-1a checksum. Payload numbers fixed width LE u32/u64 or IEEE binary64; strings u32 bytes + UTF-8. No struct dumps. Read through antquery; replay is same-engine only.
+- JSON schema 2: report version, map/colony hashes, seed, seat, result, per-team energy/count/awake, births, deaths, peak, faults, opcode counts and fees, optional timeline.
+- Snapshot format 2: magic ANTSNAP2; records H (inputs and settings, initial world and sources), S (cycle, result, sparse world, all ants, optional state/inbox), D (debug events), I (index of cycle and offset). Prefix: type byte, little-endian u32 payload length and u32 FNV-1a checksum. Payload numbers fixed width LE u32/u64 or IEEE binary64; strings u32 bytes + UTF-8. No struct dumps. Read through antquery; replay is same-engine only; version 1 snapshots are rejected.
 - `--every 0` produces replay inputs and empty index. Cycle 0/final mandatory otherwise. Optional sections, filter, cycle range and debug history configured using CLI or record config.

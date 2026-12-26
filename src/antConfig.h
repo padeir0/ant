@@ -11,6 +11,7 @@ See the LICENSE file for more information.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#define antConfig_QUEENBUDGET 16000
 #define antConfig_EMPTY (-2147483648.0)
 #define antConfig_MAXSAFE 9007199254740991.0
 
@@ -20,7 +21,7 @@ See the LICENSE file for more information.
   X(DIV,"div",0) X(MOD,"mod",0) X(FLOOR,"floor",0) X(CEIL,"ceil",0) X(ABS,"abs",0) X(SQRT,"sqrt",0) \
   X(SIN,"sin",0) X(COS,"cos",0) X(ATAN2,"atan2",0) X(SETG,"set-g",0) X(SETL,"set-l",0) X(SETGE,"set-ge",0) \
   X(SETLE,"set-le",0) X(SETE,"set-e",0) X(SETNE,"set-ne",0) X(GOTO,"goto",0) X(ENERGY,"energy",0) \
-  X(POSITION,"position",0) X(SENSE,"sense",1) X(SEND,"send",1) X(RECV,"recv",1) X(MARK,"mark",1) \
+  X(POSITION,"position",0) X(SEND,"send",1) X(RECV,"recv",1) X(MARK,"mark",1) \
   X(READ,"read",1) X(MOVE,"move",10) X(HARVEST,"harvest",5) X(DEPOSIT,"deposit",5) X(ATTACK,"attack",15) \
   X(SPAWN,"spawn",50) X(RAND,"rand",0) X(BUILD,"build",30) X(DIST,"dist",0) X(SCALE,"scale",0) \
   X(INNER,"inner",0) X(VECSUM,"vecsum",0) X(COLINEAR,"colinear",0) X(DIRTO,"dirto",0) \
@@ -39,9 +40,9 @@ typedef enum { antConfig_MAP_RICH_CAVE, antConfig_MAP_DESERT, antConfig_MAP_MAZE
 typedef struct {
   double width, height, obstacleScale, resourceScale, obstacleThreshold, resourceThreshold,
          resourceMin, resourceMax, resourceDistance, queenDistance, retries, sandFraction;
-  double alpha, memoryCoeff, codeCoeff, eyesightCoeff;
+  double alpha, memoryCoeff, codeCoeff, radiusCoeff;
   double harvest, attack, deposit;
-  double capacity, inboxCapacity, maxRange;
+  double inboxCapacity, maxRadius;
   double maxCycles, maxAnts, maxSize, maxMemory, maxInstructions, maxClasses;
   double buildMinSize, maxTtl, costPerCycle;
   double referenceSize, minCost, maxCost;
@@ -79,10 +80,10 @@ static inline int antConfig_override(Overrides *o, const char *text, char *err, 
   F("world","resourceDistance",resourceDistance,4,0,96,1), F("world","queenDistance",queenDistance,10,1,9215,1),
   F("world","retries",retries,24,1,64,1), F("world","sandFraction",sandFraction,.18,0,1,0),
   F("spawn","alpha",alpha,1,1,1000,0), F("spawn","memoryCoeff",memoryCoeff,.03,.000001,1000,0),
-  F("spawn","codeCoeff",codeCoeff,.005,.000001,1000,0), F("spawn","eyesightCoeff",eyesightCoeff,20,.000001,1000,0),
+  F("spawn","codeCoeff",codeCoeff,.005,.000001,1000,0), F("spawn","radiusCoeff",radiusCoeff,100,.000001,1000,0),
   F("transfer","harvest",harvest,.30,0,10,0), F("transfer","attack",attack,.65,0,10,0), F("transfer","deposit",deposit,.70,0,10,0),
-  F("sensing","capacity",capacity,64,1,1024,1), F("sensing","inboxCapacity",inboxCapacity,16,1,1024,1),
-  F("sensing","maxRange",maxRange,8,0,32,1),
+  F("sensing","inboxCapacity",inboxCapacity,16,1,1024,1),
+  F("sensing","maxRadius",maxRadius,8,0,32,1),
   F("limits","maxCycles",maxCycles,32000,1,1000000,1), F("limits","maxAnts",maxAnts,256,2,2048,1),
   F("limits","maxSize",maxSize,20000,1,10000000,1), F("limits","maxMemory",maxMemory,1024,0,8192,1),
   F("limits","maxInstructions",maxInstructions,512,1,4096,1), F("limits","maxClasses",maxClasses,24,1,64,1),
@@ -136,10 +137,10 @@ static inline void antConfig_init(Config *c, MapType map, const Overrides *o) {
   F("world","resourceDistance",resourceDistance,4,0,96,1), F("world","queenDistance",queenDistance,10,1,9215,1),
   F("world","retries",retries,24,1,64,1), F("world","sandFraction",sandFraction,.18,0,1,0),
   F("spawn","alpha",alpha,1,1,1000,0), F("spawn","memoryCoeff",memoryCoeff,.03,.000001,1000,0),
-  F("spawn","codeCoeff",codeCoeff,.005,.000001,1000,0), F("spawn","eyesightCoeff",eyesightCoeff,20,.000001,1000,0),
+  F("spawn","codeCoeff",codeCoeff,.005,.000001,1000,0), F("spawn","radiusCoeff",radiusCoeff,100,.000001,1000,0),
   F("transfer","harvest",harvest,.30,0,10,0), F("transfer","attack",attack,.65,0,10,0), F("transfer","deposit",deposit,.70,0,10,0),
-  F("sensing","capacity",capacity,64,1,1024,1), F("sensing","inboxCapacity",inboxCapacity,16,1,1024,1),
-  F("sensing","maxRange",maxRange,8,0,32,1),
+  F("sensing","inboxCapacity",inboxCapacity,16,1,1024,1),
+  F("sensing","maxRadius",maxRadius,8,0,32,1),
   F("limits","maxCycles",maxCycles,32000,1,1000000,1), F("limits","maxAnts",maxAnts,256,2,2048,1),
   F("limits","maxSize",maxSize,20000,1,10000000,1), F("limits","maxMemory",maxMemory,1024,0,8192,1),
   F("limits","maxInstructions",maxInstructions,512,1,4096,1), F("limits","maxClasses",maxClasses,24,1,64,1),
