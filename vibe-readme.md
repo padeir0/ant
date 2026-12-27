@@ -52,6 +52,17 @@ Portuguese prose; one shared assembly example), `web/tutorial.js` (navigation
 and spotlight layout) and `web/tutorial-demo.js` (recorded native sample).
 The app's #tutorial-demo fragment uses a read-only memory-backed demonstration;
 it must not initialize Wasm, call native APIs, or access a player's workspace
-storage. `node tests/tutorial.js` validates the sample against the actual
+storage. It may read the global language preference, like every other page. `node tests/tutorial.js` validates the sample against the actual
 engine and compiles/runs every language lesson. If campaign fixtures or ISA
 semantics change, update the tutorial data and translations together.
+
+### UI localization
+
+`web/i18n.js` owns the English / pt-BR browser preference and workspace/launcher
+copy. Only the starting menu writes `ant-language`; the old
+`ant-tutorial-language` key is a read-only fallback. Mark static labels with
+`data-tr` (and `data-tr-title`, `data-tr-aria-label`, `data-tr-placeholder`),
+use `t(key, ...values)` for dynamic copy, and keep technical IDs and values
+independent of the selected language. `web/docs.js` shares all syntax and
+examples across its two localized references, and tutorial prose is kept with
+its lesson data. Run `node tests/i18n.js` when adding UI copy.

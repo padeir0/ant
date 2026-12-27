@@ -236,6 +236,7 @@ static inline void i_antServe_client(int fd,int port,AntWeb *web) {
     else if(!strcmp(path,"/web/tutorial.js")) { file="web/tutorial.js"; type="text/javascript"; }
     else if(!strcmp(path,"/web/tutorial-lessons.js")) { file="web/tutorial-lessons.js"; type="text/javascript"; }
     else if(!strcmp(path,"/web/tutorial-demo.js")) { file="web/tutorial-demo.js"; type="text/javascript"; }
+    else if(!strcmp(path,"/web/i18n.js")) { file="web/i18n.js"; type="text/javascript"; }
     else if(!strcmp(path,"/web/workspace.js")) { file="web/workspace.js"; type="text/javascript"; }
     else if(!strcmp(path,"/web/debugger.js")) { file="web/debugger.js"; type="text/javascript"; }
     else if(!strcmp(path,"/web/map.js")) { file="web/map.js"; type="text/javascript"; }

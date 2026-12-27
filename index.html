@@ -3,18 +3,30 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Ant — Main Menu</title>
+<title data-tr="Ant — Main Menu">Ant — Main Menu</title>
 <link rel="stylesheet" href="web/style.css">
+<script defer src="web/i18n.js"></script>
 </head>
 <body class="launcher">
 <main class="window launcher-window">
-  <div class="titlebar"><strong>Ant — Main Menu</strong></div>
+  <div class="titlebar"><strong data-tr="Ant — Main Menu">Ant — Main Menu</strong></div>
   <div class="launcher-content">
-    <a class="launcher-choice" href="tutorial.html"><strong>Tutorial</strong><span>Learn the interface and Ant assembly · English / Português (Brasil).</span></a>
-    <a class="launcher-choice" href="campaign.html"><strong>Campaign</strong><span>Program a colony and complete levels.</span></a>
-    <a class="launcher-choice" href="sandbox.html"><strong>Sandbox</strong><span>Develop and test colonies.</span></a>
-    <a class="launcher-choice" href="maps.html"><strong>Map Editor</strong><span>Design arenas and place spawn points.</span></a>
+    <label class="language-label" for="languagePreference"><span data-tr="Language">Language</span><select id="languagePreference"><option value="en">English</option><option value="pt">Português (Brasil)</option></select></label>
+    <p id="languageError" class="error" role="status" hidden data-tr="Language preference could not be saved in this browser.">Language preference could not be saved in this browser.</p>
+    <a class="launcher-choice" href="tutorial.html"><strong data-tr="Tutorial">Tutorial</strong><span data-tr="Learn the interface and Ant assembly.">Learn the interface and Ant assembly.</span></a>
+    <a class="launcher-choice" href="campaign.html"><strong data-tr="Campaign">Campaign</strong><span data-tr="Program a colony and complete levels.">Program a colony and complete levels.</span></a>
+    <a class="launcher-choice" href="sandbox.html"><strong data-tr="Sandbox">Sandbox</strong><span data-tr="Develop and test colonies.">Develop and test colonies.</span></a>
+    <a class="launcher-choice" href="maps.html"><strong data-tr="Map Editor">Map Editor</strong><span data-tr="Design arenas and place spawn points.">Design arenas and place spawn points.</span></a>
   </div>
 </main>
+<script>
+document.addEventListener('DOMContentLoaded',()=>{
+  const select=document.getElementById('languagePreference'),error=document.getElementById('languageError');
+  const render=()=>{AntI18n.apply();select.value=AntI18n.language;};
+  select.onchange=()=>{error.hidden=AntI18n.setLanguage(select.value);render();};
+  window.addEventListener('pageshow',()=>{AntI18n.refresh();render();});
+  render();
+});
+</script>
 </body>
 </html>

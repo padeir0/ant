@@ -26,16 +26,15 @@ if(typeof module!=='undefined')module.exports=AntTutorialLayout;
 else (()=>{
   const $=id=>document.getElementById(id),frame=$('demoFrame'),balloon=$('balloon');
   const copy={
-    en:{menu:'Menu',title:'Ant — Tutorial',language:'Language',gui:'Interface tutorial',guiDesc:'A guided tour of the editor, arena, debugger and map tools.',assembly:'Language tutorial',assemblyDesc:'Learn Ant assembly through examples and exercises.',back:'< Back',next:'Next >',finish:'Finish',skip:'Skip',tutorial:'Tutorial',example:'Example',exercise:'Try it',reveal:'Reveal answer',hide:'Hide answer',practice:'Practice in Sandbox',error:'The demo could not be loaded. You can continue through the explanations.',loading:'Loading demonstration…',frame:'Read-only Ant demonstration'},
-    pt:{menu:'Menu',title:'Ant — Tutorial',language:'Idioma',gui:'Tutorial da interface',guiDesc:'Visita guiada ao editor, arena, depurador e ferramentas de mapa.',assembly:'Tutorial da linguagem',assemblyDesc:'Aprenda o assembly de Ant com exemplos e exercícios.',back:'< Voltar',next:'Avançar >',finish:'Concluir',skip:'Pular',tutorial:'Tutorial',example:'Exemplo',exercise:'Pratique',reveal:'Mostrar resposta',hide:'Ocultar resposta',practice:'Praticar no Sandbox',error:'A demonstração não pôde ser carregada. Você pode continuar lendo as explicações.',loading:'Carregando demonstração…',frame:'Demonstração do Ant somente leitura'}
+    en:{menu:'Menu',title:'Ant — Tutorial',gui:'Interface tutorial',guiDesc:'A guided tour of the editor, arena, debugger and map tools.',assembly:'Language tutorial',assemblyDesc:'Learn Ant assembly through examples and exercises.',back:'< Back',next:'Next >',finish:'Finish',skip:'Skip',tutorial:'Tutorial',example:'Example',exercise:'Try it',reveal:'Reveal answer',hide:'Hide answer',practice:'Practice in Sandbox',error:'The demo could not be loaded. You can continue through the explanations.',loading:'Loading demonstration…',frame:'Read-only Ant demonstration'},
+    pt:{menu:'Menu',title:'Ant — Tutorial',gui:'Tutorial da interface',guiDesc:'Visita guiada ao editor, arena, depurador e ferramentas de mapa.',assembly:'Tutorial da linguagem',assemblyDesc:'Aprenda o assembly de Ant com exemplos e exercícios.',back:'< Voltar',next:'Avançar >',finish:'Concluir',skip:'Pular',tutorial:'Tutorial',example:'Exemplo',exercise:'Pratique',reveal:'Mostrar resposta',hide:'Ocultar resposta',practice:'Praticar no Sandbox',error:'A demonstração não pôde ser carregada. Você pode continuar lendo as explicações.',loading:'Carregando demonstração…',frame:'Demonstração do Ant somente leitura'}
   };
-  let lang='en',mode=null,index=0,answerVisible=false,serial=0,prepared=null,pending=false,error=false,layoutRequest=0;
-  try{if(localStorage.getItem('ant-tutorial-language')==='pt')lang='pt';}catch{}
+  const lang=AntI18n.language;
+  let mode=null,index=0,answerVisible=false,serial=0,prepared=null,pending=false,error=false,layoutRequest=0;
   const strings=()=>copy[lang],lessons=()=>AntTutorialLessons[mode],step=()=>lessons()[index];
   function localize(){
     document.documentElement.lang=lang==='pt'?'pt-BR':'en';
     document.querySelectorAll('[data-copy]').forEach(el=>el.textContent=strings()[el.dataset.copy]);
-    document.querySelectorAll('.language-select').forEach(el=>{el.value=lang;el.setAttribute('aria-label',strings().language);});
     frame.title=strings().frame;document.title=strings().title;
   }
   function translateStep(){
@@ -118,10 +117,9 @@ else (()=>{
     const next=index+delta;if(next<0)return;if(next>=lessons().length){exit();return;}
     index=next;answerVisible=false;render();
   }
-  document.querySelectorAll('.language-select').forEach(select=>select.onchange=()=>{
-    lang=select.value==='pt'?'pt':'en';try{localStorage.setItem('ant-tutorial-language',lang);}catch{}
-    localize();if(mode)translateStep();
-  });
+  // The launcher is the only writer of the preference. A restored tutorial
+  // can restart safely if the language changed while it was in the history.
+  window.addEventListener('pageshow',e=>{if(e.persisted&&AntI18n.refresh()&&AntI18n.language!==lang)location.reload();});
   $('startUI').onclick=()=>open('ui');$('startLanguage').onclick=()=>open('language');
   $('uiExit').onclick=$('langExit').onclick=exit;
   $('uiBack').onclick=$('langBack').onclick=()=>navigate(-1);$('uiNext').onclick=$('langNext').onclick=()=>navigate(1);
@@ -136,7 +134,7 @@ else (()=>{
     if(!mode)return;
     if(e.key==='Escape'){e.preventDefault();exit();return;}
     if(mode==='ui'&&e.key==='Tab'){
-      const controls=[...balloon.querySelectorAll('select,button:not(:disabled)')],i=controls.indexOf(document.activeElement);
+      const controls=[...balloon.querySelectorAll('button:not(:disabled)')],i=controls.indexOf(document.activeElement);
       const next=e.shiftKey?(i<=0?controls.length-1:i-1):(i+1)%controls.length;e.preventDefault();controls[next].focus();return;
     }
     if(e.target.tagName==='SELECT'||e.altKey||e.ctrlKey||e.metaKey)return;

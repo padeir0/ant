@@ -6,6 +6,7 @@
 <title>Ant — Tutorial</title>
 <link rel="stylesheet" href="web/style.css">
 <link rel="stylesheet" href="web/tutorial.css">
+<script defer src="web/i18n.js"></script>
 <script defer src="web/tutorial-lessons.js"></script>
 <script defer src="web/tutorial.js"></script>
 </head>
@@ -13,7 +14,6 @@
 <main id="tutorialHub" class="window launcher-window">
   <div class="titlebar"><a class="title-menu" href="index.html" data-copy="menu">Menu</a><strong data-copy="title">Ant — Tutorial</strong></div>
   <div class="launcher-content">
-    <label class="language-label"><span data-copy="language">Language</span><select class="language-select" aria-label="Language"><option value="en">English</option><option value="pt">Português (Brasil)</option></select></label>
     <button id="startUI" class="launcher-choice"><strong data-copy="gui">Interface tutorial</strong><span data-copy="guiDesc">A guided tour of the editor, arena, debugger and map tools.</span></button>
     <button id="startLanguage" class="launcher-choice"><strong data-copy="assembly">Language tutorial</strong><span data-copy="assemblyDesc">Learn Ant assembly through examples and exercises.</span></button>
   </div>
@@ -22,14 +22,14 @@
   <iframe id="demoFrame" title="Read-only Ant demonstration" sandbox="allow-scripts allow-same-origin" tabindex="-1" inert aria-hidden="true"></iframe>
   <div id="scrim" aria-hidden="true"><div id="spotlight" hidden></div></div>
   <div id="balloon">
-    <header class="tutorial-heading"><span id="uiCounter"></span><label><span class="sr-only" data-copy="language">Language</span><select class="language-select" aria-label="Language"><option value="en">English</option><option value="pt">Português (Brasil)</option></select></label></header>
+    <header class="tutorial-heading"><span id="uiCounter"></span></header>
     <div class="balloon-copy"><h2 id="uiTitle" tabindex="-1"></h2><p id="uiText"></p><p id="demoError" class="error" hidden></p></div>
     <footer class="tutorial-nav"><button id="uiExit" data-copy="skip">Skip</button><span class="spacer"></span><button id="uiBack" data-copy="back">&lt; Back</button><button id="uiNext" class="primary">Next &gt;</button></footer>
   </div>
 </section>
 <main id="languageStage" class="window language-window" hidden>
   <div class="titlebar"><button id="langExit" data-copy="tutorial">Tutorial</button><strong data-copy="assembly">Language tutorial</strong><span class="spacer"></span></div>
-  <div class="language-toolbar"><span id="langCounter"></span><label><span data-copy="language">Language</span><select class="language-select" aria-label="Language"><option value="en">English</option><option value="pt">Português (Brasil)</option></select></label></div>
+  <div class="language-toolbar"><span id="langCounter"></span></div>
   <article id="languageContent" class="inset language-content">
     <h2 id="langTitle" tabindex="-1"></h2><p id="langText"></p>
     <div class="example-title"><strong id="exampleFile"></strong><span data-copy="example">Example</span></div><pre id="exampleCode" class="example-code"></pre>

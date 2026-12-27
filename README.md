@@ -37,15 +37,18 @@ Use `--seat 1` to reverse a match, `--cycles N` for a cap, `--set costs.move=5` 
 
 ## Interactive tutorial
 
-Choose **Tutorial** on the main menu. Select English or Português (Brasil)
-at any point (the assembly syntax and workspace labels remain unchanged).
+Select **English** or **Português (Brasil)** once on the main menu. The
+preference applies to the launcher, Campaign, Sandbox, Map Editor and both
+tutorial tracks, and persists in this browser. Return to the main menu to
+change it. Documentation, tips, controls and results are localized; assembly
+syntax, filenames, identifiers, data formats and raw C engine diagnostics
+remain unchanged. Choose **Tutorial** on the main menu to begin either course.
 The interface tour uses the real sandbox, campaign and visual map editor in
 a read-only demonstration, with recorded native frames for debugging and
 match results. The language course contains small compilable examples and
 prediction exercises with revealable answers; practise in the normal Sandbox
 without replacing your saved code. Neither course modifies colonies, map files,
-campaign progress or the native simulation session. Only the tutorial language
-preference is stored.
+campaign progress or the native simulation session. The demonstration reads the global language preference but never changes it.
 
 ## Ant 2.1: live sensing and concise assembly
 

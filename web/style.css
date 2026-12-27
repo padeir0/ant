@@ -26,6 +26,9 @@ label{display:flex;align-items:center;gap:7px;min-width:0}
 .title-menu{font-weight:normal;font-size:12px}
 .launcher{display:grid;place-items:center;overflow:auto}
 .launcher-window{width:min(400px,100%);margin:auto}
+.language-label{justify-content:space-between;flex-wrap:wrap}
+#languagePreference{max-width:100%}
+#languageError{margin:0}
 .launcher-content{display:grid;gap:10px;padding:18px}
 .launcher-choice{display:flex;flex-direction:column;align-items:flex-start;white-space:normal;padding:15px;text-align:left;gap:4px}
 .launcher-choice strong{font-size:16px}
@@ -168,3 +171,9 @@ dialog p{padding:4px 8px}
 #debugFault{flex:none;font-size:12px;overflow-wrap:anywhere}
 @media(max-width:780px){.debug-inspector{max-height:44%}.debug-bar{padding:2px 4px}.debug-heading{min-width:100px}.debug-controls .mobile-only{display:inline-flex}}
 @media(max-width:420px){.debug-values{grid-template-columns:1fr}.register-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.debug-inspector{max-height:46%}}
+
+/* Long localized labels must remain usable on narrow workspaces. */
+html[lang="pt-BR"] .toolbar label{white-space:normal}
+html[lang="pt-BR"] .editor-footer{flex-wrap:wrap}
+html[lang="pt-BR"] .mission-row{flex-wrap:wrap}
+html[lang="pt-BR"] #legend{flex-wrap:wrap}
