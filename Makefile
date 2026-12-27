@@ -16,7 +16,7 @@ wasm: assets web/engine.js
 dist: wasm
 	mkdir -p dist/web
 	cp index.html sandbox.html campaign.html maps.html .nojekyll dist/
-	cp web/style.css web/app.js web/workspace.js web/map.js web/docs.js web/assets.js web/engine.js dist/web/
+	cp web/style.css web/app.js web/workspace.js web/debugger.js web/map.js web/docs.js web/assets.js web/engine.js dist/web/
 serve: all
 	./ant serve
 test: all assets
@@ -27,6 +27,7 @@ test: all assets
 	node tests/assets.js
 	node tests/web-model.js
 	node tests/workspace.js
+	node tests/debugger.js
 clean:
 	rm -f ant antquery web/engine.js
 	rm -rf dist

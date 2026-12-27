@@ -9,12 +9,24 @@ document.body.innerHTML=`
       <p id="objective"></p><div class="mission-row"><span id="missionStatus">Not completed</span><button id="nextLevel" disabled>Next &gt;</button></div>
     </section>
     <div id="panelTabs" class="panel-tabs" role="tablist" aria-label="Editor tools">
-      <button data-tab="editor">Editor</button><button data-tab="colony">Colony</button><button data-tab="match">Match</button><button data-tab="debug">Debug</button><button data-tab="stats">Stats</button><button data-tab="tips">Tips</button><button data-tab="docs">Docs</button>
+      <button data-tab="editor">Editor</button><button data-tab="colony">Colony</button><button data-tab="match">Match</button><button data-tab="stats">Stats</button><button data-tab="tips">Tips</button><button data-tab="docs">Docs</button>
     </div>
     <section id="editorTab" class="tab-panel editor-tab" data-panel="editor">
-      <div class="editor-tools"><div class="filebar"><div id="tabs" role="tablist" aria-label="Class files"></div><button id="addClass" title="Add class">+</button><button id="removeClass" title="Remove selected class">−</button></div>
+      <div id="editorTools" class="editor-tools"><div class="filebar"><div id="tabs" role="tablist" aria-label="Class files"></div><button id="addClass" title="Add class">+</button><button id="removeClass" title="Remove selected class">−</button></div>
       <div class="toolbar compact"><label>Starting class <select id="queen"></select></label><span class="spacer"></span><button id="validate">Check</button></div></div>
+      <div id="debugBar" class="debug-bar" hidden>
+        <div class="debug-heading"><strong id="debugIdentity"></strong><span id="debugSource"></span></div>
+        <div class="debug-controls"><button id="debugRun" class="mobile-only">Run</button><button id="debugPause" class="mobile-only">Pause</button><button id="debugStep" class="mobile-only">Step</button><button id="clearAnt" title="Clear ant selection">Deselect</button></div>
+      </div>
       <div id="codeArea" class="code-area inset"><pre id="gutter" aria-hidden="true">1</pre><div class="editing"><pre id="highlight" aria-hidden="true"></pre><textarea id="code" aria-label="Ant assembly editor" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea></div></div>
+      <section id="debugInspector" class="debug-inspector inset" aria-label="Ant state" hidden>
+        <div id="debugState" class="debug-state"></div>
+        <div class="debug-values">
+          <div class="debug-registers"><strong>Registers</strong><div id="debugRegisters" class="register-grid"></div></div>
+          <div class="debug-memory"><strong>Private memory <span id="debugMemoryCount"></span></strong><pre id="debugMemory" class="memory-values" tabindex="0"></pre></div>
+        </div>
+        <div id="debugFault" class="error" hidden></div>
+      </section>
     </section>
     <section id="colonyTab" class="tab-panel scroll-panel" data-panel="colony" hidden>
       <fieldset><legend>Colony files</legend>
@@ -30,12 +42,8 @@ document.body.innerHTML=`
       <fieldset><legend>Participants</legend><label>Opponent <select id="opponent"></select></label><p class="hint">Import a colony in the Colony tab to use it as either participant.</p></fieldset>
       <fieldset><legend>Arena</legend><label>Map <select id="map"></select></label><button id="sandboxImportMap">Import map…</button><label>Seed <input id="seed" value="arena-1"></label><label>Cycles <input id="cycles" type="number" min="1" max="1000000" placeholder="Map default"></label><button id="rules">Rule overrides…</button></fieldset>
     </section>
-    <section id="debugTab" class="tab-panel scroll-panel" data-panel="debug" hidden>
-      <fieldset><legend>Ant inspector</legend><p class="hint" id="debugHint">Select an ant on the map.</p><pre class="inset readout" id="antDetails">No ant selected.</pre></fieldset>
-      <fieldset><legend>Runtime faults</legend><pre class="inset readout" id="faultDetails">No run yet.</pre></fieldset>
-    </section>
     <section id="statsTab" class="tab-panel scroll-panel" data-panel="stats" hidden>
-      <div class="toolbar"><strong>Simulation statistics</strong><span class="spacer"></span><button id="downloadReport" disabled>Export JSON</button></div><div id="statsBody" class="inset report">Run a colony to view statistics.</div>
+      <div class="toolbar"><strong>Simulation statistics</strong><span class="spacer"></span><button id="downloadReport" disabled>Export JSON</button></div><div id="statsBody" class="inset report">Run a colony to view statistics.</div><fieldset><legend>Runtime faults</legend><pre class="inset readout" id="faultDetails">No run yet.</pre></fieldset>
     </section>
     <section id="tipsTab" class="tab-panel scroll-panel" data-panel="tips" hidden><div id="tipsBody" class="document inset"></div></section>
     <section id="docsTab" class="tab-panel docs-tab" data-panel="docs" hidden><label class="doc-search">Find instruction <input id="docSearch" type="search" placeholder="e.g. spawn or r0"></label><div id="docsBody" class="document inset"></div></section>
@@ -69,6 +77,7 @@ const editor=$('code'),canvas=$('board'),ctx=canvas.getContext('2d');
 let assets={colonies:{},maps:{},campaign:'',opcodes:[]}, native=false, wasm=null, ready=false;
 let colonies={},maps={},current=[],selected=0,frame=null,previewMap=null,mapDraft=null,brush='.',antId=null;
 let running=false,busy=false,initialized=false,revision=0,runRequest=0,campaign=[],cleared=0,levelIndex=0,levelPassed=false;
+let runSources=null,editView=null,pendingEditView=null,renderedDebugSource=null,executionLine=null;
 let camera={scale:1,x:0,y:0},points=new Map(),gesture=null;
 const number=v=>Number(v).toLocaleString(), escapeHtml=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 const isMap=mode==='maps',isCampaign=mode==='campaign',isSandbox=mode==='sandbox';
@@ -124,19 +133,46 @@ function refreshFiles(){
   $('queen').value=current[1];editor.value=current[3+selected*2]||'';highlight();
 }
 function highlight(){
-  const source=editor.value, token=/(;[^\n]*|#[^\n]*|\.[a-z-]+\b|\b[\w-]+:|\br[0-7]\b|[-+]?\b\d+(?:\.\d+)?\b|\b[a-z][a-z-]*\b)/gi;
-  let last=0,output='';
-  for(const m of source.matchAll(token)){
-    output+=escapeHtml(source.slice(last,m.index));
-    const cls=/^[;#]/.test(m[0])?'comment':m[0].startsWith('.')?'directive':m[0].endsWith(':')?'label':/^(?:r[0-7]|energy|pos-x|pos-y)$/i.test(m[0])?'register':/^[-+]?\d/.test(m[0])?'number':assets.opcodes.includes(m[0].toLowerCase())?'op':'';
-    output+=cls?'<span class="tok-'+cls+'">'+escapeHtml(m[0])+'</span>':escapeHtml(m[0]);last=m.index+m[0].length;
+  const lines=editor.value.split('\n'),token=/(;[^\n]*|#[^\n]*|\.[a-z-]+\b|\b[\w-]+:|\br[0-7]\b|[-+]?\b\d+(?:\.\d+)?\b|\b[a-z][a-z-]*\b)/gi;
+  const markup=lines.map((line,i)=>{
+    let last=0,output='';
+    for(const m of line.matchAll(token)){
+      output+=escapeHtml(line.slice(last,m.index));
+      const cls=/^[;#]/.test(m[0])?'comment':m[0].startsWith('.')?'directive':m[0].endsWith(':')?'label':/^(?:r[0-7]|energy|pos-x|pos-y)$/i.test(m[0])?'register':/^[-+]?\d/.test(m[0])?'number':assets.opcodes.includes(m[0].toLowerCase())?'op':'';
+      output+=cls?'<span class="tok-'+cls+'">'+escapeHtml(m[0])+'</span>':escapeHtml(m[0]);last=m.index+m[0].length;
+    }
+    return '<span class="source-line" data-source-line="'+(i+1)+'">'+output+escapeHtml(line.slice(last))+'</span>';
+  });
+  $('highlight').innerHTML=markup.join('');
+  $('gutter').innerHTML=lines.map((_,i)=>'<span class="source-line" data-gutter-line="'+(i+1)+'">'+(i+1)+'</span>').join('');
+  executionLine=null;scrollCode();$('fileInfo').textContent=lines.length+' lines';
+}
+function revealExecutionLine(){
+  if(executionLine===null||!editor.clientHeight)return;
+  const line=$('highlight').querySelector('[data-source-line="'+executionLine+'"]');
+  if(!line)return;
+  const top=line.offsetTop,bottom=top+line.offsetHeight;
+  if(top<editor.scrollTop||bottom>editor.scrollTop+editor.clientHeight){
+    editor.scrollTop=Math.max(0,top-(editor.clientHeight-line.offsetHeight)/2);scrollCode();
   }
-  $('highlight').innerHTML=output+escapeHtml(source.slice(last))+'\n';$('gutter').textContent=source.split('\n').map((_,i)=>i+1).join('\n')+'\n';scrollCode();$('fileInfo').textContent=source.split('\n').length+' lines';
+}
+function setExecutionLine(line){
+  if(line===executionLine)return;
+  if(executionLine!==null){
+    $('highlight').querySelector('[data-source-line="'+executionLine+'"]')?.classList.remove('execution-line');
+    $('gutter').querySelector('[data-gutter-line="'+executionLine+'"]')?.classList.remove('execution-line');
+  }
+  executionLine=line;
+  if(line!==null){
+    $('highlight').querySelector('[data-source-line="'+line+'"]')?.classList.add('execution-line');
+    $('gutter').querySelector('[data-gutter-line="'+line+'"]')?.classList.add('execution-line');
+    revealExecutionLine();
+  }
 }
 function scrollCode(){$('highlight').scrollTop=editor.scrollTop;$('highlight').scrollLeft=editor.scrollLeft;$('gutter').scrollTop=editor.scrollTop;}
 editor.addEventListener('scroll',scrollCode);
-editor.addEventListener('input',()=>{if(current.length){current[3+selected*2]=editor.value;persistDraft();}invalidate();highlight();});
-editor.addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();editor.setRangeText('    ',editor.selectionStart,editor.selectionEnd,'end');editor.dispatchEvent(new Event('input'));}});
+editor.addEventListener('input',()=>{if(antId!==null)return;if(current.length){current[3+selected*2]=editor.value;persistDraft();}invalidate();highlight();});
+editor.addEventListener('keydown',e=>{if(e.key==='Tab'&&!editor.readOnly){e.preventDefault();editor.setRangeText('    ',editor.selectionStart,editor.selectionEnd,'end');editor.dispatchEvent(new Event('input'));}});
 $('queen').onchange=()=>{current[1]=$('queen').value;persistDraft();invalidate();};
 $('colony').onchange=()=>{loadCurrent($('colony').value);invalidate();};
 $('opponent').onchange=()=>invalidate();
@@ -180,6 +216,7 @@ function showTab(name){
   if(isMap||(isCampaign&&['match','colony'].includes(name))||(!isCampaign&&name==='tips'))return;
   document.querySelectorAll('[data-panel]').forEach(p=>p.hidden=p.dataset.panel!==name);
   document.querySelectorAll('[data-tab]').forEach(b=>{const active=b.dataset.tab===name;b.classList.toggle('active',active);b.setAttribute('aria-selected',String(active));b.tabIndex=active?0:-1;});
+  if(name==='editor')requestAnimationFrame(antId!==null?revealExecutionLine:restoreEditViewport);
 }
 document.querySelectorAll('[data-tab]').forEach(b=>{
   b.setAttribute('role','tab');b.setAttribute('aria-controls',b.dataset.tab+'Tab');b.onclick=()=>showTab(b.dataset.tab);
@@ -193,13 +230,13 @@ function chooseLevel(){
   $('levelTitle').textContent='Level '+l[0]+' — '+l[1];$('levelProgress').textContent=l[0]+' / '+campaign.length;
   $('objective').textContent=l[4]==='solo'?'Survive until the cycle limit and remove at least 50% of the initial ground energy. No runtime faults.':'Defeat '+l[5]+' with no runtime faults.';
   $('missionStatus').textContent=levelPassed?(levelIndex===campaign.length-1?'Campaign complete!':'Completed. Next level unlocked.'):'Not completed';
-  $('tipsBody').innerHTML='<h2>'+escapeHtml(l[1])+'</h2><p>'+escapeHtml(AntDocs.tips[levelIndex]||'Inspect the map and test one change at a time.')+'</p><h3>General strategy</h3><ul><li>Use the Docs tab for exact instruction syntax and operand rules.</li><li>Harvest only when it can replenish useful energy. Every instruction consumes a cycle.</li><li>Inspect selected ants in Debug; compare retained energy and action fees in Stats.</li><li>A winning run alone unlocks Next; the fixed map, seed and cycle cap cannot be overridden.</li></ul>';
+  $('tipsBody').innerHTML='<h2>'+escapeHtml(l[1])+'</h2><p>'+escapeHtml(AntDocs.tips[levelIndex]||'Inspect the map and test one change at a time.')+'</p><h3>General strategy</h3><ul><li>Use the Docs tab for exact instruction syntax and operand rules.</li><li>Harvest only when it can replenish useful energy. Every instruction consumes a cycle.</li><li>Select ants on the map to debug them in the Editor; compare retained energy and action fees in Stats.</li><li>A winning run alone unlocks Next; the fixed map, seed and cycle cap cannot be overridden.</li></ul>';
   invalidate();previewFixed(maps['campaign/'+l[2]]);message('Edit your colony, then Run.');
 }
 $('nextLevel').onclick=()=>{if(!levelPassed||levelIndex>=campaign.length-1)return;levelIndex++;store('ant-campaign-level',levelIndex);chooseLevel();};
 function clearResult(){$('resultBanner').hidden=true;}
 function invalidate(){
-  revision++;runRequest++;running=false;initialized=false;antId=null;
+  revision++;runRequest++;running=false;initialized=false;clearSelection();runSources=null;
   clearResult();frame=null;previewMap=null;updateReadouts();draw();
   if(isCampaign&&ready)previewFixed(maps['campaign/'+level()?.[2]]);
   else if(!isMap&&ready&&maps[$('map').value])previewFixed(maps[$('map').value]);
@@ -217,10 +254,12 @@ async function start(){
     const l=isCampaign?level():null, map=l?maps['campaign/'+l[2]]:maps[$('map').value]||$('map').value;
     const opponent=l?(l[4]==='solo'?[]:assets.colonies[l[5]]):colonies[$('opponent').value];
     if(!map||!current.length)throw Error('Choose a map and colony first.');
-    const response=await engineCall('start',[l?l[3]:$('seed').value,map,l?'':$('cycles').value,l?'':$('ruleText').value,current,opponent||[]]);
+    const player=clone(current),rival=clone(opponent||[]);
+    const response=await engineCall('start',[l?l[3]:$('seed').value,map,l?'':$('cycles').value,l?'':$('ruleText').value,player,rival]);
     if(rev!==revision)return false;if(response.error)throw Error(response.error);
-    initialized=true;previewMap=null;frame=response;antId=null;clearResult();fit();updateReadouts();message('Assembly valid');return true;
-  }catch(e){if(rev===revision){message(e.message,true);initialized=false;}return false;}finally{busy=false;}
+    clearSelection();runSources=AntDebugger.capture(player,rival,isCampaign);
+    initialized=true;previewMap=null;frame=response;clearResult();fit();updateReadouts();message('Assembly valid');return true;
+  }catch(e){if(rev===revision){clearSelection();runSources=null;message(e.message,true);initialized=false;}return false;}finally{busy=false;}
 }
 function finish(){
   running=false;const won=frame.winner===0,pass=won&&(!isCampaign||frame.stats.faults===0),drawn=frame.winner<0&&frame.victory==='draw';
@@ -249,13 +288,82 @@ async function advance(n){
   catch(e){if(rev===revision){message(e.message,true);running=false;initialized=false;}}
   finally{busy=false;}
 }
-$('run').onclick=async()=>{if(busy||!ready)return;const request=++runRequest;if((!initialized||frame?.over)&&!(await start()))return;if(request!==runRequest)return;running=true;if(innerWidth<=780)showBoard(true);};
+$('run').onclick=async()=>{if(busy||!ready)return;const request=++runRequest;if((!initialized||frame?.over)&&!(await start()))return;if(request!==runRequest)return;running=true;if(innerWidth<=780&&antId===null)showBoard(true);};
 $('pause').onclick=()=>{running=false;runRequest++;};
 $('step').onclick=()=>{running=false;runRequest++;advance(1);};
 $('reset').onclick=()=>{running=false;runRequest++;start();};
 $('validate').onclick=()=>{running=false;runRequest++;start();};
+$('debugRun').onclick=()=>$('run').click();$('debugPause').onclick=()=>$('pause').click();$('debugStep').onclick=()=>$('step').click();
 $('dismissResult').onclick=clearResult;
 setInterval(()=>{if(running&&!busy)advance(Number($('speed').value));},55);
+function restoreEditViewport(){
+  if(!pendingEditView||antId!==null)return;
+  const view=pendingEditView;
+  if(view.colony!==current[0]||view.selected!==selected){pendingEditView=null;return;}
+  if(!editor.clientHeight)return;
+  pendingEditView=null;
+  editor.setSelectionRange(view.start,view.end,view.direction);
+  editor.scrollTop=view.scrollTop;editor.scrollLeft=view.scrollLeft;scrollCode();
+}
+function clearSelection(){
+  antId=null;renderedDebugSource=null;
+  if(!editView)return;
+  const view=editView;editView=null;
+  $('debugBar').hidden=true;$('debugInspector').hidden=true;$('editorTools').hidden=false;
+  editor.readOnly=false;editor.setAttribute('aria-label','Ant assembly editor');
+  refreshFiles();
+  pendingEditView=view;restoreEditViewport();
+}
+function selectAnt(id){
+  if(!runSources||id===null||id===antId){clearSelection();updateReadouts();draw();return;}
+  const model=AntDebugger.inspect(runSources,frame,id,isCampaign);
+  if(!model)return;
+  if(!editView){
+    // Reveal the draft first so a mobile/hidden editor has a scroll box.
+    showTab('editor');showBoard(false);restoreEditViewport();
+    editView={colony:current[0],selected,start:editor.selectionStart,end:editor.selectionEnd,direction:editor.selectionDirection,scrollTop:editor.scrollTop,scrollLeft:editor.scrollLeft};
+    $('editorTools').hidden=true;$('debugBar').hidden=false;$('debugInspector').hidden=false;
+    editor.readOnly=true;editor.setAttribute('aria-label','Running ant source (read-only)');
+  }
+  // Freeze automatic playback when inspecting; an already in-flight step may
+  // still complete. The ordinary Run, Pause and Step controls remain usable.
+  running=false;runRequest++;antId=id;
+  showTab('editor');updateReadouts();showBoard(false);draw();
+  requestAnimationFrame(revealExecutionLine);
+}
+$('clearAnt').onclick=()=>{clearSelection();updateReadouts();draw();};
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&antId!==null&&!$('ruleDialog').open){$('clearAnt').click();e.preventDefault();}
+});
+function updateDebugger(liveFrame){
+  if(antId===null)return;
+  const model=AntDebugger.inspect(runSources,liveFrame,antId,isCampaign);
+  if(!model){clearSelection();message('Selected ant is no longer present.');return;}
+  const {ant,source,line,hidden,x,y}=model;
+  $('debugIdentity').textContent='Ant '+ant.id+' · Team '+(ant.team?'B':'A')+' · '+ant.class;
+  $('debugSource').textContent=source?source.file+(line!==null?' · line '+line:''):(hidden?'Opponent source hidden in Campaign':'Source unavailable');
+  const text=source?source.text:hidden?'; Opponent source is hidden in Campaign.':'; Running source is unavailable.';
+  const key=source||text;
+  if(renderedDebugSource!==key){
+    renderedDebugSource=key;editor.value=text;editor.scrollTop=0;editor.scrollLeft=0;highlight();
+  }
+  setExecutionLine(line);
+  $('debugState').textContent=(ant.energy>0?'Awake':'Dormant')+' · IP '+ant.ip+(line!==null?' · Next line '+line:'')+' · Energy '+ant.energy+'/'+ant.size+' · Position ('+x+', '+y+') · Radius '+ant.radius+' · Inbox '+ant.inbox+' · Born '+ant.birth;
+  const regs=$('debugRegisters');
+  if(regs.children.length!==ant.registers.length){
+    regs.replaceChildren(...ant.registers.map((_,i)=>{
+      const cell=document.createElement('div'),label=document.createElement('b'),value=document.createElement('span');
+      label.textContent='r'+i;value.dataset.register=String(i);cell.append(label,value);return cell;
+    }));
+  }
+  ant.registers.forEach((v,i)=>regs.children[i].lastChild.textContent=String(v));
+  $('debugMemoryCount').textContent='('+ant.memory.length+')';
+  const memory=ant.memory.length?ant.memory.map((v,i)=>'['+i+'] = '+v).join('\n'):'No private memory.';
+  if($('debugMemory').textContent!==memory){const offset=$('debugMemory').scrollTop;$('debugMemory').textContent=memory;$('debugMemory').scrollTop=offset;}
+  const stats=liveFrame.stats;
+  $('debugFault').hidden=!stats?.faults;
+  $('debugFault').textContent=stats?.faults?'Match faults: '+stats.faults+(stats.firstFault?' · '+stats.firstFault:''):'';
+}
 function updateReadouts(){
   const live=frame&&!previewMap, stats=live?frame.stats:null;
   if(isCampaign&&stats&&!frame.over&&!levelPassed){
@@ -265,11 +373,7 @@ function updateReadouts(){
   $('cycle').textContent=isMap?'Map editor':live?'Cycle '+number(frame.cycle):'Cycle 0';
   const teams=stats?.teams||[];
   for(let i=0;i<2;i++){const p=i?'b':'a',t=teams[i];$(p+'Energy').textContent=t?number(Math.round(t.energy)):'—';$(p+'Ants').textContent=t?t.awake+'/'+t.ants+' awake':'No run';}
-  const ant=live&&frame.ants.find(a=>a.id===antId);
-  if(ant){
-    $('debugHint').textContent='Ant '+ant.id+' · Team '+(ant.team?'B':'A')+' · '+ant.class;
-    $('antDetails').textContent=['Energy: '+ant.energy+'/'+ant.size,'Position: '+ant.tile%frame.width+', '+Math.floor(ant.tile/frame.width),'Instruction pointer: '+ant.ip+' (source line '+ant.line+')','Radius: '+ant.radius+'   Inbox: '+ant.inbox,'',...ant.registers.map((v,i)=>'r'+i+' = '+v),'','Private memory:',...ant.memory.map((v,i)=>'['+i+'] = '+v)].join('\n');
-  }else{$('debugHint').textContent='Select an ant on the map.';$('antDetails').textContent=antId?'Ant no longer present.':'No ant selected.';}
+  updateDebugger(live?frame:null);
   $('faultDetails').textContent=stats?number(stats.faults)+' fault(s)'+(stats.firstFault?'\n'+stats.firstFault:''):'No run yet.';
   $('downloadReport').disabled=!stats;
   if(!stats){$('statsBody').textContent='Run a colony to view statistics.';return;}
@@ -358,7 +462,7 @@ canvas.onpointermove=e=>{
 };
 canvas.onpointerup=e=>{
   if(!isMap&&frame&&!previewMap&&gesture&&!gesture.moved&&points.size===1){
-    const {x,y}=tileAt(e);if(x>=0&&x<frame.width&&y>=0&&y<frame.height){antId=frame.ants.find(a=>a.tile===y*frame.width+x)?.id??null;showTab('debug');updateReadouts();showBoard(false);draw();}
+    const {x,y}=tileAt(e);if(x>=0&&x<frame.width&&y>=0&&y<frame.height)selectAnt(frame.ants.find(a=>a.tile===y*frame.width+x)?.id??null);
   }
   points.delete(e.pointerId);if(!points.size)gesture=null;
 };
@@ -415,7 +519,7 @@ async function saveMap(){
 }
 $('saveMap').onclick=saveMap;
 $('testMap').onclick=async()=>{const name=await saveMap();if(name)location.href='sandbox.html?map='+encodeURIComponent(name);};
-function showBoard(show){document.body.classList.toggle('board-view',show);requestAnimationFrame(fit);}
+function showBoard(show){document.body.classList.toggle('board-view',show);requestAnimationFrame(()=>{fit();if(!show){if(antId!==null)revealExecutionLine();else restoreEditViewport();}});}
 $('mobileView').onclick=()=>showBoard(true);$('mobileTools').onclick=()=>showBoard(false);
 const split=$('splitter');let splitDrag=false;
 function resizeEditor(n,persist=true){n=Number.isFinite(n)?Math.max(28,Math.min(72,n)):60;document.documentElement.style.setProperty('--editor',n+'%');if(persist)store('ant-split-'+mode,n);}

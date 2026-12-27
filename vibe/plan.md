@@ -14,3 +14,5 @@ Specification: spec.md §9 and the Web interface subsection. User authorized a s
 Stage 01 (01-web-refactor.md): implement, validate, deliver isolated patch. Do not change the engine, language, opponents, campaign maps, competitive balance or roster. Browser visual verification remains a separate acceptance check.
 
 Stage 02 (02-launcher-workspaces.md): user requested a launcher-only index, removal of the persistent workspace menu, and independent campaign/sandbox editing. Authorized as a follow-up patch to stage 01. No engine changes. Browser verification remains pending.
+
+Stage 03 (03-inline-debugger.md): user requested a debugger integrated into the Editor, with live instruction highlighting and simultaneous ant state, replacing the Debug tab. Authorized as a follow-up to Stage 02. No engine or API changes.

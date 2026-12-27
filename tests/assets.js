@@ -10,7 +10,7 @@ const port=18083, server=cp.spawn('./ant',['serve','--port',String(port)],{stdio
  const html=await (await get('/')).text();assert.doesNotMatch(html,/web\/app\.js/);assert.match(html,/web\/style\.css/);
  for(const path of ['sandbox.html','campaign.html','maps.html']) assert(html.includes('href="'+path+'"'));
  assert.equal(await (await get('/index.html')).text(),html);
- for(const path of ['/web/app.js','/web/style.css','/web/assets.js','/web/map.js','/web/docs.js','/web/workspace.js']) await get(path);
+ for(const path of ['/web/app.js','/web/style.css','/web/assets.js','/web/map.js','/web/docs.js','/web/workspace.js','/web/debugger.js']) await get(path);
  for(const [path,mode] of [['/sandbox.html','sandbox'],['/campaign.html','campaign'],['/maps.html','maps']]) {const html=await (await get(path)).text();assert(html.includes('data-mode="'+mode+'"'));assert.match(html,/web\/app\.js/);}
  const native=await (await get('/api/assets')).json();
  assert.deepEqual(native,staticAssets);

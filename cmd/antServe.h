@@ -232,6 +232,7 @@ static inline void i_antServe_client(int fd,int port,AntWeb *web) {
     else if(!strcmp(path,"/campaign.html")) { file="campaign.html"; type="text/html; charset=utf-8"; }
     else if(!strcmp(path,"/maps.html")) { file="maps.html"; type="text/html; charset=utf-8"; }
     else if(!strcmp(path,"/web/workspace.js")) { file="web/workspace.js"; type="text/javascript"; }
+    else if(!strcmp(path,"/web/debugger.js")) { file="web/debugger.js"; type="text/javascript"; }
     else if(!strcmp(path,"/web/map.js")) { file="web/map.js"; type="text/javascript"; }
     else if(!strcmp(path,"/web/docs.js")) { file="web/docs.js"; type="text/javascript"; }
     else if(!strcmp(path,"/web/style.css")) { file="web/style.css"; type="text/css"; }

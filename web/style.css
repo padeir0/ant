@@ -142,3 +142,29 @@ dialog p{padding:4px 8px}
   body[data-mode="sandbox"] .editor-tools .compact label{font-size:11px}
   .panel-tabs button{padding:4px 7px}
 }
+
+/* Inline debugger: the source stays in the normal editor pane, with a
+   compact scrollable state inspector below it only while an ant is selected. */
+.source-line{display:block;min-height:1.5em;width:max-content;min-width:100%}
+#gutter .source-line{width:100%}
+#highlight .execution-line{background:#fff0a0;box-shadow:inset 3px 0 #805c00}
+#gutter .execution-line{background:#000080;color:#fff;font-weight:bold}
+.editing textarea[readonly]{caret-color:transparent}
+.debug-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:3px 5px;background:#ffffe1;border:1px solid #808080;flex:none}
+.debug-heading{display:flex;flex-direction:column;flex:1;min-width:0;overflow-wrap:anywhere}
+.debug-heading strong{color:#000080}
+#debugSource{font:12px Consolas,"Courier New",monospace}
+.debug-controls{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.debug-controls button{min-height:26px;padding:4px 7px}
+.debug-inspector{flex:none;max-height:42%;min-width:0;overflow:auto;padding:6px 8px;background:#f1f1f1;display:flex;flex-direction:column;gap:5px}
+.debug-state{flex:none;font:12px/1.4 Consolas,"Courier New",monospace;overflow-wrap:anywhere}
+.debug-values{flex:none;display:grid;grid-template-columns:1.3fr 1fr;gap:8px;min-height:0}
+.debug-registers,.debug-memory{min-width:0}
+.register-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 4px;margin-top:3px}
+.register-grid>div{display:flex;align-items:baseline;gap:5px;background:#fff;box-shadow:inset 1px 1px #808080,inset -1px -1px #fff;padding:2px 5px;font:12px/1.35 Consolas,"Courier New",monospace;min-width:0}
+.register-grid b{color:#000080;flex:none}
+.register-grid span{overflow-wrap:anywhere;min-width:0}
+.memory-values{font:12px/1.4 Consolas,"Courier New",monospace;white-space:pre;margin:3px 0 0;max-height:84px;min-height:26px;overflow:auto;background:#fff;box-shadow:var(--sunken);padding:4px 6px}
+#debugFault{flex:none;font-size:12px;overflow-wrap:anywhere}
+@media(max-width:780px){.debug-inspector{max-height:44%}.debug-bar{padding:2px 4px}.debug-heading{min-width:100px}.debug-controls .mobile-only{display:inline-flex}}
+@media(max-width:420px){.debug-values{grid-template-columns:1fr}.register-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.debug-inspector{max-height:46%}}

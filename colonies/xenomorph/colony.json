@@ -1,13 +1,1 @@
-{
-  "id": "xenomorph",
-  "name": "Xenomorph",
-  "queen": "queen",
-  "files": [
-    "queen.ant",
-    "warrior.ant",
-    "worker.ant",
-    "scout.ant",
-    "sentry.ant",
-    "larva.ant"
-  ]
-}
+{"id":"xenomorph","name":"xenomorph","queen":"queen","files":["queen.ant","warrior.ant","worker.ant","scout.ant","sentry.ant","larva.ant"]}
