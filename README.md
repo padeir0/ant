@@ -35,6 +35,18 @@ node tools/inspect.js standings results.json
 
 Use `--seat 1` to reverse a match, `--cycles N` for a cap, `--set costs.move=5` for rules. `--maps` accepts CSV names `rich-cave,desert,maze` or fixed files. `--csv FILE` produces a row per match; `--json -` produces only JSON. `ant help` lists flags. Campaign grids, seeds and opponent order are original; colonies are migrated to Ant 2.1. Historical balance results are not comparable. The default tournament samples a balanced set of opponents from the roster (four per colony by default); Grazer is campaign-only. Use **ant exaustive-tournament** for the original complete round robin, or **ant tournament --focus ID** with an explicit panel for challenger evaluation. See [competition.md](competition.md) for development, budgets and holdout procedures.
 
+## Interactive tutorial
+
+Choose **Tutorial** on the main menu. Select English or Português (Brasil)
+at any point (the assembly syntax and workspace labels remain unchanged).
+The interface tour uses the real sandbox, campaign and visual map editor in
+a read-only demonstration, with recorded native frames for debugging and
+match results. The language course contains small compilable examples and
+prediction exercises with revealable answers; practise in the normal Sandbox
+without replacing your saved code. Neither course modifies colonies, map files,
+campaign progress or the native simulation session. Only the tutorial language
+preference is stored.
+
 ## Ant 2.1: live sensing and concise assembly
 
 `.radius 0` (default) is blind except for the ant's own tile. Radius R permits current-cycle reads of arrays such as `food[dx,dy]` across a square of side 2R+1; all summary instructions cover that square. Physical actions still use adjacent offsets, e.g. `move 1, -1`. The movement-event queue and directional codes are removed. Broadcasts are received within the receiver's radius. Construction costs include 100·R³, and starting classes must fit the 16,000 budget without the spawn attempt fee.

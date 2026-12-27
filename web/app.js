@@ -1,5 +1,7 @@
 'use strict';
 const mode=document.body.dataset.mode||'sandbox';
+// A fragment works on both the strict native file server and static hosting.
+const tutorialDemo=location.hash==='#tutorial-demo';
 document.body.innerHTML=`
 <main id="workspace">
   <section id="editorPanel" class="window">
@@ -81,10 +83,11 @@ let runSources=null,editView=null,pendingEditView=null,renderedDebugSource=null,
 let camera={scale:1,x:0,y:0},points=new Map(),gesture=null;
 const number=v=>Number(v).toLocaleString(), escapeHtml=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 const isMap=mode==='maps',isCampaign=mode==='campaign',isSandbox=mode==='sandbox';
-const drafts=isMap?null:AntWorkspace.create(mode,{getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value),keys:()=>Array.from({length:localStorage.length},(_,i)=>localStorage.key(i))});
+const draftStorage=tutorialDemo?{getItem:()=>null,setItem:()=>{},keys:()=>[]}:{getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value),keys:()=>Array.from({length:localStorage.length},(_,i)=>localStorage.key(i))};
+const drafts=isMap?null:AntWorkspace.create(mode,draftStorage);
 function message(text,error=false){$('diagnostic').textContent=text;$('diagnostic').className=error?'error':'';}
-function storage(key,fallback){try{return JSON.parse(localStorage.getItem(key))??fallback;}catch{return fallback;}}
-function store(key,value){try{localStorage.setItem(key,JSON.stringify(value));return true;}catch{message('Browser storage is unavailable.',true);return false;}}
+function storage(key,fallback){if(tutorialDemo)return fallback;try{return JSON.parse(localStorage.getItem(key))??fallback;}catch{return fallback;}}
+function store(key,value){if(tutorialDemo)return true;try{localStorage.setItem(key,JSON.stringify(value));return true;}catch{message('Browser storage is unavailable.',true);return false;}}
 function rememberEntry(key,id,value){
   // Merge the latest saved catalog rather than writing unrelated entries from this page.
   const entries=Object.assign(Object.create(null),storage(key,{}));entries[id]=value;return store(key,entries);
@@ -94,7 +97,7 @@ function rememberMap(id){return rememberEntry('ant-maps',id,maps[id]);}
 function showDraftStatus(){
   if(!drafts)return;
   const failed=drafts.hasUnsaved();
-  $('draftStatus').textContent=failed?'Draft not saved':'Draft saved';
+  $('draftStatus').textContent=tutorialDemo?'Demo draft':failed?'Draft not saved':'Draft saved';
   $('draftStatus').className=failed?'error':'';
 }
 function persistDraft(){
@@ -198,7 +201,7 @@ $('editorPanel').ondragover=e=>{if(e.dataTransfer.types.includes('Files'))e.prev
 $('editorPanel').ondrop=e=>{e.preventDefault();if(isCampaign)return;const files=[...e.dataTransfer.files];if(files.length===1&&files[0].name.endsWith('.antmap'))loadMapFile(files[0],!isMap);else if(isSandbox)importFiles(files);};
 function download(name,content,mime='text/plain'){const url=URL.createObjectURL(new Blob([content],{type:mime}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 $('exportColony').onclick=()=>{if(!isSandbox||!current.length)return;const files=[];for(let i=2;i<current.length;i+=2){files.push(current[i]);download(current[i],current[i+1]);}download('colony.json',JSON.stringify({id:current[0],name:current[0],queen:current[1],files},null,2),'application/json');};
-async function post(path,body){const response=await fetch(new URL('api/'+path,document.baseURI),{method:'POST',headers:{'Content-Type':'text/plain'},body});if(!response.ok)throw Error(await response.text());return response.json();}
+async function post(path,body){if(tutorialDemo)throw Error('Read-only tutorial');const response=await fetch(new URL('api/'+path,document.baseURI),{method:'POST',headers:{'Content-Type':'text/plain'},body});if(!response.ok)throw Error(await response.text());return response.json();}
 $('saveColony').onclick=async()=>{
   if(!isSandbox||!current.length)return;
   const snapshot=clone(current),id=snapshot[0];
@@ -244,6 +247,7 @@ function invalidate(){
 $('map').onchange=()=>{invalidate();if(maps[$('map').value])try{if(!AntMap.parse(maps[$('map').value]).grid.includes('1'))$('opponent').value='';}catch{}};
 $('seed').oninput=$('cycles').oninput=$('ruleText').oninput=()=>invalidate();
 async function engineCall(method,value){
+  if(tutorialDemo)throw Error('Read-only tutorial');
   if(native)return post(method,method==='start'?JSON.stringify(value):String(value));
   if(!wasm)throw Error('Engine unavailable. Run ./rebuild for offline playback, or ./run.');
   const raw=method==='start'?wasm.ccall('ant_start','string',['string'],[JSON.stringify(value)]):wasm.ccall('ant_step','string',['number'],[value]);return JSON.parse(raw);
@@ -536,6 +540,7 @@ async function boot(){
   $('editorTitle').textContent=isMap?'Map Editor':isCampaign?'Campaign':'Sandbox';$('arenaTitle').textContent=isMap?'Map canvas':'Arena';$('mobileTools').textContent=isMap?'Tools':'Editor';$('draftStatus').hidden=isMap;
   if(isMap){document.querySelectorAll('[data-panel]').forEach(p=>p.hidden=true);setBrush('.');}else showTab('editor');
   renderDocs();message('Loading assets…');
+  if(tutorialDemo){await bootTutorialDemo();return;}
   try{if(['localhost','127.0.0.1','[::1]'].includes(location.hostname)){const res=await fetch(new URL('api/assets',document.baseURI));if(res.ok){assets=await res.json();native=true;}}}catch{}
   if(!native){
     try{await loadScript('web/assets.js');assets=window.ANT_ASSETS||assets;}catch{}
@@ -565,4 +570,41 @@ async function boot(){
   }
   if(!native&&!wasm)message('Build WebAssembly with ./rebuild, or run ./run.',true);
 }
-boot();
+// Tutorial rehearses the actual UI, not a separate implementation of editor/map/debugger.
+async function bootTutorialDemo(){
+  document.body.inert=true;
+  await loadScript('web/tutorial-demo.js');
+  const d=AntTutorialDemoData;
+  assets={colonies:{[d.player[0]]:d.player,[d.rival[0]]:d.rival},maps:{'tutorial.antmap':d.arena,'campaign/01.antmap':d.campaignMap},campaign:d.campaign,opcodes:AntDocs.groups.flatMap(([,rows])=>rows.map(row=>row[0]))};
+  colonies=assets.colonies;maps=assets.maps;campaign=d.campaign.trim().split('\n').map(l=>l.split('|'));
+  refill();$('backend').textContent='Tutorial demo';ready=true;
+  if(isMap){loadDraft(AntMap.parse(d.arena),'tutorial.antmap');}
+  else if(isCampaign){current=drafts.load().colony;refreshFiles();persistDraft();chooseLevel();}
+  else{$('colony').value=d.player[0];$('opponent').value=d.rival[0];$('map').value='tutorial.antmap';loadCurrent(d.player[0]);previewFixed(d.arena);}
+  message('Read-only example');
+  window.AntTutorialDemo={
+    prepare({tab='editor',board=false,state='preview',brush:demoBrush='.',doc='',target}){
+      // Each step is independent, including backwards navigation; the snapshot
+      // is immutable and no native session or saved colony is ever touched.
+      clearSelection();clearResult();
+      if(isMap){
+        loadDraft(AntMap.parse(d.arena),'tutorial.antmap');setBrush(demoBrush);
+        if(state==='painted'){AntMap.paint(mapDraft,4,3,'food',800);renderMap();}
+      }else{
+        if(isCampaign)chooseLevel();
+        else previewFixed(d.arena);
+        showTab(tab);
+        if(state!=='preview'&&isSandbox){
+          previewMap=null;frame=clone(d[state==='finish'?'finish':'debug']);runSources=AntDebugger.capture(d.player,d.rival,false);
+          if(state==='debug')selectAnt(frame.ants.find(a=>a.team===0).id);
+          if(state==='finish')finish();
+        }
+        $('docSearch').value=doc;renderDocs(doc);updateReadouts();
+      }
+      showBoard(board);fit();
+      const element=document.querySelector(target);
+      if(element)element.scrollIntoView({block:'nearest',inline:'nearest'});
+    }
+  };
+}
+boot().catch(e=>message(e.message,true));

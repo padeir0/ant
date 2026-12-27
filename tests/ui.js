@@ -75,10 +75,47 @@ const tab=(page,name)=>page.locator('[data-tab="'+name+'"]').click();
 
   const page=await browser.newPage({viewport:{width:1440,height:900}});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
-  // The launcher contains only three workspace links, no running simulation.
+  // The launcher contains workspace and tutorial links, no running simulation.
   await page.goto(base);
-  assert.equal(await page.locator('.launcher-choice').count(),3);
+  assert.equal(await page.locator('.launcher-choice').count(),4);
   assert.equal(await page.locator('#workspace').count(),0);
+  await page.locator('.launcher-choice[href="tutorial.html"]').click();
+  await page.evaluate(()=>{
+    localStorage.setItem('ant-campaign','3');
+    localStorage.setItem('ant-campaign-draft-v1',JSON.stringify({colony:['campaign-player','queen','queen.ant','; preserved campaign draft'],selected:0}));
+    localStorage.setItem('ant-sandbox-draft-v1:starter',JSON.stringify({colony:['starter','queen','queen.ant','; preserved sandbox draft'],selected:0}));
+    localStorage.setItem('ant-maps',JSON.stringify({'private.antmap':'private map'}));
+  });
+  const originalStorage=await page.evaluate(()=>JSON.stringify({...localStorage}));
+  await page.locator('#startUI').click();
+  const demoRequests=[];page.on('request',r=>{if(r.url().includes('/api/')&&r.method()==='POST')demoRequests.push(r.url());});
+  const demo=page.frameLocator('#demoFrame');
+  await page.locator('#uiStage[aria-busy="false"]').waitFor({state:'visible'});
+  await page.locator('#spotlight').waitFor({state:'visible'});
+  await page.locator('#uiStage .language-select').selectOption('pt');
+  assert.equal(await page.locator('#uiTitle').textContent(),'Abas do espaço de trabalho');
+  assert.equal(await page.locator('#uiCounter').textContent(),'1 / 18');
+  for(let i=1;i<18;i++){
+    await page.locator('#uiNext').click();
+    await page.locator('#uiStage[aria-busy="false"]').waitFor({state:'visible'});
+    await page.locator('#spotlight').waitFor({state:'visible'});
+    assert.equal(await page.locator('#uiCounter').textContent(),(i+1)+' / 18');
+    if(i===8){assert(await demo.locator('#debugInspector').isVisible());assert.equal(await demo.locator('[data-register="0"]').textContent(),'500');}
+  }
+  await page.locator('#uiNext').click();
+  assert(await page.locator('#tutorialHub').isVisible());assert.deepEqual(demoRequests,[]);
+  const tutorialStorage=await page.evaluate(()=>{const copy={...localStorage};delete copy['ant-tutorial-language'];return JSON.stringify(copy);});
+  assert.deepEqual(JSON.parse(tutorialStorage),JSON.parse(originalStorage));
+  await page.locator('#startLanguage').click();
+  assert.equal(await page.locator('#langTitle').textContent(),'Uma classe e seu laço');
+  await page.locator('#reveal').click();assert(await page.locator('#answer').isVisible());
+  await page.locator('#languageStage .language-select').selectOption('en');
+  assert.equal(await page.locator('#langTitle').textContent(),'A class and its loop');
+  assert(await page.locator('#answer').isVisible());
+  await page.locator('#langNext').click();assert.equal(await page.locator('#answer').isVisible(),false);
+  await page.keyboard.press('Escape');assert(await page.locator('#tutorialHub').isVisible());
+  await page.evaluate(()=>{for(const k of ['ant-campaign','ant-campaign-draft-v1','ant-sandbox-draft-v1:starter','ant-maps'])localStorage.removeItem(k);});
+  await page.locator('#tutorialHub .title-menu').click();
   await page.locator('.launcher-choice[href="sandbox.html"]').click();await backend(page);
   assert.equal(await page.locator('.app-header,nav[aria-label="Pages"]').count(),0);
   await tab(page,'colony');await page.locator('#colony').selectOption('starter');await tab(page,'editor');

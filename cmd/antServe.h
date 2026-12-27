@@ -231,6 +231,11 @@ static inline void i_antServe_client(int fd,int port,AntWeb *web) {
     else if(!strcmp(path,"/sandbox.html")) { file="sandbox.html"; type="text/html; charset=utf-8"; }
     else if(!strcmp(path,"/campaign.html")) { file="campaign.html"; type="text/html; charset=utf-8"; }
     else if(!strcmp(path,"/maps.html")) { file="maps.html"; type="text/html; charset=utf-8"; }
+    else if(!strcmp(path,"/tutorial.html")) { file="tutorial.html"; type="text/html; charset=utf-8"; }
+    else if(!strcmp(path,"/web/tutorial.css")) { file="web/tutorial.css"; type="text/css"; }
+    else if(!strcmp(path,"/web/tutorial.js")) { file="web/tutorial.js"; type="text/javascript"; }
+    else if(!strcmp(path,"/web/tutorial-lessons.js")) { file="web/tutorial-lessons.js"; type="text/javascript"; }
+    else if(!strcmp(path,"/web/tutorial-demo.js")) { file="web/tutorial-demo.js"; type="text/javascript"; }
     else if(!strcmp(path,"/web/workspace.js")) { file="web/workspace.js"; type="text/javascript"; }
     else if(!strcmp(path,"/web/debugger.js")) { file="web/debugger.js"; type="text/javascript"; }
     else if(!strcmp(path,"/web/map.js")) { file="web/map.js"; type="text/javascript"; }

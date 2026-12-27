@@ -1,0 +1,31 @@
+.tutorial-page{display:grid;place-items:center;overflow:auto}
+#tutorialHub{width:min(480px,100%);margin:auto}
+.language-label{justify-content:space-between}
+.language-select{max-width:100%}
+#uiStage{position:fixed;inset:0;overflow:hidden;z-index:10}
+#demoFrame{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(--desktop);pointer-events:none}
+#scrim{position:absolute;inset:0;background:#0008;overflow:hidden}
+#scrim.spotlit{background:transparent}
+#spotlight{position:absolute;border:2px solid #fff3a0;box-shadow:0 0 0 200vmax #0008,0 0 6px #fff3a0;pointer-events:none}
+#balloon{position:absolute;z-index:1;display:flex;flex-direction:column;gap:7px;width:min(360px,calc(100% - 16px));max-height:calc(100% - 16px);padding:10px;background:#ffffe1;border:1px solid #000;box-shadow:inset 1px 1px white,inset -1px -1px #808080,3px 3px 0 #0006}
+.tutorial-heading,.tutorial-nav,.language-toolbar,.example-title{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:space-between;flex:none}
+.tutorial-heading{font-size:12px;color:#444}
+.tutorial-heading select,.language-toolbar select{min-height:24px}
+.balloon-copy{overflow:auto;min-height:0}
+.balloon-copy h2,.language-content h2{font-size:17px;margin:0 0 7px}
+.balloon-copy p{margin:0;line-height:1.45}
+#demoError{margin-top:8px}
+.tutorial-nav{padding-top:5px;border-top:1px solid #aaa}
+.tutorial-nav button{min-width:64px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.language-window{display:flex;flex-direction:column;width:min(800px,100%);height:min(760px,calc(100dvh - 10px));gap:7px;overflow:hidden}
+.language-toolbar,.language-window>.tutorial-nav{padding:3px 7px}
+.language-content{flex:1;min-height:0;overflow:auto;padding:14px 16px;background:#fff}
+.language-content p{margin:8px 0 12px;line-height:1.5}
+.example-title{padding:5px 7px;background:var(--face);box-shadow:var(--raised);font-size:12px}
+.example-code{background:#f1f1f1;box-shadow:var(--sunken);font:13px/1.5 Consolas,"Courier New",monospace;white-space:pre;overflow:auto;padding:10px;margin:0 0 12px;color:#000080;tab-size:4}
+.exercise{margin:12px 0 0}
+.exercise #answer{padding:8px;background:#ffffe1;border:1px solid #b3ad7c;margin-bottom:0}
+.practice-link{color:#000080}
+@media(max-width:780px){#balloon{max-height:min(52dvh,410px)}.language-content{padding:10px}.language-window{height:calc(100dvh - 6px)}}
+@media(max-height:450px){#balloon{max-height:calc(100dvh - 16px)}.language-window{gap:3px}.tutorial-nav{gap:4px}}

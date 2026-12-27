@@ -44,3 +44,14 @@ the same behavior at the same cycle/fee cost, show that syntax and challenge
 the proposal instead of adding an alias. Only reconsider with an explicit
 author-approved, concrete semantic or execution-cost benefit. In particular,
 use `food[0,0]` for current-tile energy; no additional operand is needed.
+
+### Tutorial maintenance
+
+`tutorial.html` uses `web/tutorial-lessons.js` (parallel English and Brazilian
+Portuguese prose; one shared assembly example), `web/tutorial.js` (navigation
+and spotlight layout) and `web/tutorial-demo.js` (recorded native sample).
+The app's #tutorial-demo fragment uses a read-only memory-backed demonstration;
+it must not initialize Wasm, call native APIs, or access a player's workspace
+storage. `node tests/tutorial.js` validates the sample against the actual
+engine and compiles/runs every language lesson. If campaign fixtures or ISA
+semantics change, update the tutorial data and translations together.
