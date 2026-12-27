@@ -1,10 +1,10 @@
 'use strict';
-const {chromium}=require('playwright'),assert=require('node:assert/strict'),cp=require('node:child_process');
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),cp=require('node:child_process'),fs=require('node:fs');
 const port=18080,base='http://127.0.0.1:'+port,server=cp.spawn('./ant',['serve','--port',String(port)],{stdio:['ignore','pipe','inherit']});
 const backend=page=>page.waitForFunction(()=>['Native C','C nativo'].includes(document.querySelector('#backend')?.textContent)&&!document.querySelector('#editorPanel').inert);
 const tab=(page,name)=>page.locator('[data-tab="'+name+'"]').click();
 (async()=>{
- let browser;
+ let browser,openMapFile;
  try{
   await new Promise((resolve,reject)=>{server.stdout.once('data',resolve);server.once('error',reject);server.once('exit',()=>reject(Error('Server exited')));});
   browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium',headless:true,args:['--no-sandbox']});
@@ -223,7 +223,16 @@ const tab=(page,name)=>page.locator('[data-tab="'+name+'"]').click();
   const [download]=await Promise.all([page.waitForEvent('download'),page.locator('#exportMap').click()]);
   const file=await download.path(),map=require('node:fs').readFileSync(file,'utf8'),p=require('../web/map.js').parse(map);
   assert.equal(p.grid[5*8+6],'1');assert.equal(p.grid[2*8+2],'#');assert.equal(p.grid[2*8+3],'#');assert.equal(p.grid[2*8+4],'#');assert.equal(p.food[3*8+2],600);
-  await page.locator('#editorPanel .title-menu').click();await page.locator('.launcher-choice[href="sandbox.html"]').click();await backend(page);await tab(page,'match');
+  // Test the actual Open in Sandbox button, not just importing separately.
+  const openMapName='ui-open-'+require('node:crypto').randomUUID()+'.antmap';
+  assert(!fs.existsSync('maps/'+openMapName));openMapFile='maps/'+openMapName;
+  await page.locator('#mapName').fill(openMapName);
+  await Promise.all([page.waitForURL(base+'/sandbox.html?map='+encodeURIComponent(openMapName)),page.locator('#testMap').click()]);
+  await backend(page);
+  assert(await page.locator('#matchTab').isVisible());
+  assert.equal(await page.locator('#map').inputValue(),openMapName);
+  assert.deepEqual(await page.evaluate(()=>previewMap),p);
+  assert.equal(fs.readFileSync(openMapFile,'utf8'),map);
   await page.locator('#mapFile').setInputFiles({name:'ui-test.antmap',mimeType:'text/plain',buffer:Buffer.from(map)});
   await page.waitForFunction(()=>document.querySelector('#map').value==='ui-test.antmap');
   await page.locator('#cycles').fill('1');await page.locator('#step').click();await page.waitForFunction(()=>!document.querySelector('#resultBanner').hidden);
@@ -233,5 +242,5 @@ const tab=(page,name)=>page.locator('[data-tab="'+name+'"]').click();
   assert.match(await page.locator('#code').inputValue(),/harvest/);await page.locator('#editorPanel .title-menu').click();await page.locator('.launcher-choice[href="campaign.html"]').click();await backend(page);assert.equal(await page.locator('#code').inputValue(),solution);assert.match(await page.locator('#levelTitle').innerText(),/Level 2/);assert.deepEqual(errors,[]);await page.close();
   const origin=await fetch(base+'/api/assets',{headers:{Origin:'https://foreign.example'}});assert.equal(origin.status,400);
   console.log('Viewport, campaign, visual map, import, report and server origin checks passed.');
- }finally{if(browser)await browser.close();server.kill();}
+ }finally{if(browser)await browser.close();server.kill();if(openMapFile&&fs.existsSync(openMapFile))fs.unlinkSync(openMapFile);}
 })().catch(e=>{console.error(e);server.kill();process.exitCode=1;});

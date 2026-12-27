@@ -226,6 +226,10 @@ static inline void i_antServe_client(int fd,int port,AntWeb *web) {
     else i_antServe_text(fd,404,"not found");
   } else if(!strcmp(path,"/api/assets")) i_antServe_assets(fd);
   else {
+    // Static GET routes match only the pathname. The browser retains the
+    // query (e.g. sandbox.html?map=foo.antmap) for client-side selection.
+    // API methods/routes above still require an exact request target.
+    char *query=strchr(path,'?'); if(query) *query=0;
     const char *file=NULL,*type=NULL;
     if(!strcmp(path,"/")||!strcmp(path,"/index.html")) { file="index.html"; type="text/html; charset=utf-8"; }
     else if(!strcmp(path,"/sandbox.html")) { file="sandbox.html"; type="text/html; charset=utf-8"; }
