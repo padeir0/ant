@@ -23,6 +23,7 @@ serve: all
 test: all assets
 	sh tests/run_portable_tests
 	sh tests/integration.sh
+	sh tests/competition.sh
 	sh tests/tune.sh
 	node tests/assets.js
 clean:

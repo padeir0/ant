@@ -1,4 +1,4 @@
-/* Command line: tournament, match, check. */
+/* Command line: sampled/exhaustive tournament, match, check. */
 #define _POSIX_C_SOURCE 200809L
 #include "antFiles.h"
 #include "antRecord.h"
@@ -21,6 +21,7 @@ typedef struct { int a, b, map, seed, seat; Result r; char err[200]; uint32_t ma
 static Colony g_ant_colonies[MAX_COLONIES];
 static int g_ant_ncolonies;
 static const char *g_ant_seeds[MAX_SEEDS];
+static char *g_ant_generatedSeeds[MAX_SEEDS];
 #define MAX_MAPS 64
 static int g_ant_nseeds, g_ant_nmaps;
 static const char *g_ant_maps[MAX_MAPS];
@@ -29,6 +30,8 @@ static const char *g_ant_jsonPath,*g_ant_reportPath,*g_ant_snapPath;
 static int g_ant_timelineEvery,g_ant_matchSeat;
 static AntRecordConfig g_ant_recording={antSnap_STATE|antSnap_QUEUES,1000,0,1000000,1000,""};
 static int g_ant_jsonStdout;
+static int g_ant_sampled, g_ant_opponentsRequested, g_ant_opponentsEffective, g_ant_pairCount;
+static const char *g_ant_pairingSeed, *g_ant_focus;
 static AntBuffer g_ant_command;
 static Overrides g_ant_overrides;
 static Config g_ant_base;
@@ -43,19 +46,22 @@ static void die(const char *msg, const char *what) {
 static void usage(void) {
   puts("Usage:\n"
        "  ant tournament [options] [COLONY_DIR...]\n"
+       "  ant exaustive-tournament [options] [COLONY_DIR...]\n"
        "  ant match      [options] COLONY_A COLONY_B\n"
        "  ant check      COLONY_DIR...\n\n"
-       "  ant tune COLONY --map MAP [--opponent COLONY] [--seeds S1,S2] [--cycles N] [--max-evals N] [--out NEW_DIR]\n"
+       "  ant tune COLONY --map MAP [--opponent COLONY] [--seeds S1,S2 | --rounds N [--prefix TEXT]] [--cycles N] [--max-evals N] [--out NEW_DIR]\n"
        "With no COLONY_DIR, the tournament uses every folder in ./colonies\n"
        "(or the colonies/ folder next to the executable).\n\n"
        "Options:\n"
        "  --maps LIST      rich-cave,desert,maze (default: all; match: rich-cave)\n"
        "  --seeds LIST     comma-separated seeds (default: competitive-holdout-v1,competitive-holdout-v2)\n"
-       "  --rounds N       use N generated seeds instead: PREFIX-1 ... PREFIX-N\n"
-       "  --prefix TEXT    prefix for --rounds (default: round)\n"
+       "  --rounds N       use N generated seeds instead: PREFIX-1 ... PREFIX-N (tune: 1–64)\n"
+       "  --prefix TEXT    prefix for --rounds (default: round; tune: tune)\n"
        "  --cycles N       cycle limit (default: 32000)\n"
        "  --jobs N         worker threads (default: all CPUs)\n"
        "  --focus ID       only play games involving this colony\n"
+       "  --opponents N    sampled tournament only: max distinct rivals per colony (default: 4)\n"
+       "  --pairing-seed S sampled tournament only: reproducible opponent selection (default: league-v1)\n"
        "  --csv FILE       write one row per game\n"
        "  --set KEY=VALUE  override a rule, e.g. costs.move=5, limits.maxAnts=128\n"
        "  --progress N     match: print the state every N cycles\n"
@@ -198,7 +204,9 @@ static void *worker(void *unused) {
 typedef struct { int id, g_ant_games, win, draw, loss, military, resource; double points, share; } Row;
 static int by_rank(const void *x, const void *y) {
   const Row *a = x, *b = y;
-  if (a->points != b->points) return a->points > b->points ? -1 : 1;
+  double ap=g_ant_sampled?a->points*b->g_ant_games:a->points;
+  double bp=g_ant_sampled?b->points*a->g_ant_games:b->points;
+  if(ap!=bp) return ap>bp?-1:1;
   if (a->share != b->share) return a->share > b->share ? -1 : 1;
   return strcmp(g_ant_colonies[a->id].id, g_ant_colonies[b->id].id);
 }
@@ -233,12 +241,16 @@ static void standings(FILE *out,int map, const char *title) {
     }
   }
   qsort(rows, (size_t)n, sizeof *rows, by_rank);
-  fprintf(out,"\n%s\n%3s %-20s %6s %5s %5s %5s %7s %7s %5s %5s\n", title, "#", "colony", "games", "W", "D", "L", "points", "energy%", "mil", "res");
+  fprintf(out,"\n%s\n%3s %-20s %6s %5s %5s %5s %7s", title, "#", "colony", "games", "W", "D", "L", "points");
+  if(g_ant_sampled) fprintf(out," %7s","score%");
+  fprintf(out," %7s %5s %5s\n","energy%","mil","res");
   {
     int i = 0;
     while (i < n) {
-      fprintf(out,"%3d %-20s %6d %5d %5d %5d %7.1f %7.1f %5d %5d\n", i + 1, g_ant_colonies[rows[i].id].id, rows[i].g_ant_games,
-      rows[i].win, rows[i].draw, rows[i].loss, rows[i].points, 100 * rows[i].share, rows[i].military, rows[i].resource);
+      fprintf(out,"%3d %-20s %6d %5d %5d %5d %7.1f", i + 1, g_ant_colonies[rows[i].id].id, rows[i].g_ant_games,
+      rows[i].win, rows[i].draw, rows[i].loss, rows[i].points);
+      if(g_ant_sampled) fprintf(out," %7.1f",100*rows[i].points/rows[i].g_ant_games);
+      fprintf(out," %7.1f %5d %5d\n",100*rows[i].share,rows[i].military,rows[i].resource);
       i++;
     }
   }
@@ -313,7 +325,16 @@ static void write_json(void) {
   int i=0;
   if(g_ant_ngames==1) game_json(&b,&g_ant_games[0]);
   else {
-    antJson_text(&b,"{\"schema\":2,\"engine\":\"" antReport_VERSION "\",\"games\":[");
+    antJson_text(&b,"{\"schema\":2,\"engine\":\"" antReport_VERSION "\"");
+    if(g_ant_sampled) {
+      antJson_format(&b,",\"tournament\":{\"mode\":\"sampled\",\"opponentsRequested\":%d,\"opponentsEffective\":%d,\"pairs\":%d,\"pairingSeed\":",
+          g_ant_opponentsRequested,g_ant_opponentsEffective,g_ant_pairCount);
+      antJson_string(&b,g_ant_pairingSeed);
+      antJson_text(&b,",\"focus\":");
+      if(g_ant_focus) antJson_string(&b,g_ant_focus); else antJson_text(&b,"null");
+      antJson_text(&b,"}");
+    }
+    antJson_text(&b,",\"games\":[");
     while(i<g_ant_ngames) { if(i) antJson_text(&b,","); game_json(&b,&g_ant_games[i++]); }
     antJson_text(&b,"]}");
   }
@@ -325,24 +346,41 @@ static void write_report(void) {
   if(!g_ant_reportPath) return;
   FILE *f=fopen(g_ant_reportPath,"w");
   if(!f) die("cannot write report",g_ant_reportPath);
-  fprintf(f,"# Round robin — Ant %s\n\nGames: %d. Both seats; points = W + 0.5D.\n\nReproduce:",antReport_VERSION,g_ant_ngames);
+  fprintf(f,"# %s — Ant %s\n\nGames: %d. Both seats; points = W + 0.5D.\n",
+      g_ant_sampled?"Sampled competition":"Round robin",antReport_VERSION,g_ant_ngames);
+  if(g_ant_sampled) {
+    fprintf(f,"Distinct pairs: %d; opponent budget: %d (effective %d); pairing seed: %s.\n",
+        g_ant_pairCount,g_ant_opponentsRequested,g_ant_opponentsEffective,g_ant_pairingSeed);
+    if(g_ant_focus) fprintf(f,"Focus: %s. Anchor rows have different exposure; compare challenger results against the same panel.\n",g_ant_focus);
+    fputs("Ranked by points per game, then mean energy share. Unsampled pairings are not losses.\n",f);
+  }
+  fputs("\nReproduce:",f);
   int i=0; fprintf(f," %s",g_ant_command.data?(const char*)g_ant_command.data:"");
   fputs("\n\n```text\n",f); standings(f,-1,"OVERALL");
   i=0; while(i<g_ant_nmaps) { standings(f,i,g_ant_maps[i]); i++; }
-  fputs("```\n\n## Head to head (wins)\n\n| Colony |",f);
+  fprintf(f,"```\n\n## Head to head (%s)\n\n| Colony |",g_ant_sampled?"wins/games":"wins");
   i=0; while(i<g_ant_ncolonies) fprintf(f," %s |",g_ant_colonies[i++].id);
   fputs("\n|---|",f); i=0; while(i++<g_ant_ncolonies) fputs("---:|",f); fputc('\n',f);
+  /* Aggregate the pair matrix once, rather than rescanning all games for
+     every cell as the number of colonies grows. */
+  int wins[MAX_COLONIES][MAX_COLONIES]={0},played[MAX_COLONIES][MAX_COLONIES]={0};
+  i=0;
+  while(i<g_ant_ngames) {
+    const Game *g=&g_ant_games[i++];
+    if(!g->err[0]) {
+      played[g->a][g->b]++; played[g->b][g->a]++;
+      if(g->r.winner==0) wins[g->a][g->b]++;
+      else if(g->r.winner==1) wins[g->b][g->a]++;
+    }
+  }
   int a=0;
   while(a<g_ant_ncolonies) {
     fprintf(f,"| %s |",g_ant_colonies[a].id);
     int b=0;
     while(b<g_ant_ncolonies) {
-      int wins=0; i=0;
-      while(i<g_ant_ngames) {
-        const Game *g=&g_ant_games[i++];
-        if(!g->err[0] && ((g->a==a&&g->b==b&&g->r.winner==0)||(g->b==a&&g->a==b&&g->r.winner==1))) wins++;
-      }
-      if(a==b) fputs(" — |",f); else fprintf(f," %d |",wins);
+      if(a==b || (g_ant_sampled && !played[a][b])) fputs(" — |",f);
+      else if(g_ant_sampled) fprintf(f," %d/%d |",wins[a][b],played[a][b]);
+      else fprintf(f," %d |",wins[a][b]);
       b++;
     }
     fputc('\n',f); a++;
@@ -367,6 +405,7 @@ static void cleanup(void) {
   int i=0; while(i<g_ant_ncolonies) antAsm_free(&g_ant_colonies[i++]);
   i=0; while(i<g_ant_nmaps) free(g_ant_mapSources[i++]);
   i=0; while(i<g_ant_ngames && g_ant_games) antJson_free(&g_ant_games[i++].timeline);
+  i=0; while(i<g_ant_nseeds) free(g_ant_generatedSeeds[i++]);
   free(g_ant_games); antJson_free(&g_ant_command);
 }
 static long integer(const char *s, long lo, long hi, const char *name) {
@@ -374,6 +413,96 @@ static long integer(const char *s, long lo, long hi, const char *name) {
   long v = strtol(s, &end, 10);
   if (!*s || *end || v < lo || v > hi) die("invalid value for", name);
   return v;
+}
+
+static int by_colony_id(const void *x,const void *y) {
+  const int *a=x,*b=y;
+  return strcmp(g_ant_colonies[*a].id,g_ant_colonies[*b].id);
+}
+
+/* Complete schedule on the selected undirected graph; every edge has both seats
+   for every requested map and simulation seed. */
+static void schedule_games(int focus) {
+  unsigned char selected[MAX_COLONIES][MAX_COLONIES]={0};
+  int order[MAX_COLONIES],ring[MAX_COLONIES],n=g_ant_ncolonies,i=0;
+  while(i<n) { order[i]=i; i++; }
+  if(g_ant_sampled) {
+    qsort(order,(size_t)n,sizeof *order,by_colony_id);
+    memcpy(ring,order,(size_t)n*sizeof *ring);
+    Rng rng={antConfig_hash(antConfig_HASHINIT,g_ant_pairingSeed)};
+    i=n-1;
+    while(i>0) {
+      int j=(int)(antConfig_random(&rng)*(i+1)),tmp=ring[i];
+      ring[i]=ring[j]; ring[j]=tmp; i--;
+    }
+    int k=g_ant_opponentsRequested<n?g_ant_opponentsRequested:n-1;
+    if(focus>=0) {
+      int picked=0; i=0;
+      while(i<n && picked<k) {
+        int other=ring[i++];
+        if(other!=focus) { selected[focus][other]=selected[other][focus]=1; picked++; }
+      }
+    } else {
+      /* An odd number of vertices cannot all have odd degree. Respect the
+         budget by rounding down, rather than giving some colonies fewer games. */
+      if(n%2 && k%2) k--;
+      if(!k) die("an odd roster needs --opponents 2 or more (or --focus)",NULL);
+      i=0;
+      while(i<n) {
+        int d=1;
+        while(d<=k/2) {
+          int a=ring[i],b=ring[(i+d)%n];
+          selected[a][b]=selected[b][a]=1; d++;
+        }
+        if(k%2) {
+          int a=ring[i],b=ring[(i+n/2)%n];
+          selected[a][b]=selected[b][a]=1;
+        }
+        i++;
+      }
+    }
+    g_ant_opponentsEffective=k;
+  } else {
+    i=0;
+    while(i<n) {
+      int j=i+1;
+      while(j<n) {
+        if(focus<0 || i==focus || j==focus) selected[i][j]=selected[j][i]=1;
+        j++;
+      }
+      i++;
+    }
+  }
+  i=0;
+  while(i<n) {
+    int j=i+1;
+    while(j<n) { if(selected[i][j]) g_ant_pairCount++; j++; }
+    i++;
+  }
+  size_t total=(size_t)g_ant_pairCount*(size_t)g_ant_nmaps*(size_t)g_ant_nseeds*2u;
+  if(!total || total>250000) die("schedule must contain 1–250000 games",NULL);
+  g_ant_games=calloc(total,sizeof *g_ant_games);
+  if(!g_ant_games) die("out of memory",NULL);
+  int seed=0;
+  while(seed<g_ant_nseeds) {
+    i=0;
+    while(i<n) {
+      int j=i+1;
+      while(j<n) {
+        int a=order[i],b=order[j++];
+        if(selected[a][b]) {
+          int m=0;
+          while(m<g_ant_nmaps) {
+            g_ant_games[g_ant_ngames++]=(Game){.a=a,.b=b,.map=m,.seed=seed,.seat=0};
+            g_ant_games[g_ant_ngames++]=(Game){.a=b,.b=a,.map=m,.seed=seed,.seat=1};
+            m++;
+          }
+        }
+      }
+      i++;
+    }
+    seed++;
+  }
 }
 
 static void record_config(const char *path) {
@@ -436,7 +565,8 @@ int main(int argc, char **argv) {
   if(!strcmp(argv[1],"serve")) return antServe_command(argc,argv);
   if(!strcmp(argv[1],"opcodes")) { int k=0; while(k<antConfig_OP_COUNT) puts(antConfig_opName(k++)); return 0; }
   const char *command = argv[1], *csv = NULL, *focus = NULL, *prefix = "round", *dirs[MAX_COLONIES];
-  int ndirs = 0, rounds = 0, progress = 0;
+  const char *pairingSeed=NULL;
+  int ndirs = 0, rounds = 0, progress = 0, opponents=0;
   long jobs = sysconf(_SC_NPROCESSORS_ONLN);
   char err[512];
   {
@@ -483,6 +613,8 @@ int main(int argc, char **argv) {
       } else if (!strcmp(o, "--set")) { if (antConfig_override(&g_ant_overrides, v, err, sizeof err)) die(err, NULL); }
       else if (!strcmp(o, "--jobs")) jobs = integer(v, 1, 256, o);
       else if (!strcmp(o, "--focus")) focus = v;
+      else if (!strcmp(o,"--opponents")) opponents=(int)integer(v,1,MAX_COLONIES-1,o);
+      else if (!strcmp(o,"--pairing-seed")) pairingSeed=v;
       else if (!strcmp(o, "--csv")) csv = v;
       else if (!strcmp(o,"--json")) { g_ant_jsonPath=v; g_ant_jsonStdout=!strcmp(v,"-"); }
       else if (!strcmp(o,"--report")) g_ant_reportPath=v;
@@ -520,7 +652,13 @@ int main(int argc, char **argv) {
   antConfig_init(&g_ant_base, antConfig_MAP_RICH_CAVE, &g_ant_overrides);
   if (g_ant_base.resourceMax < g_ant_base.resourceMin || g_ant_base.maxCost < g_ant_base.minCost) die("a maximum is below its minimum", NULL);
   int check = !strcmp(command, "check"), match = !strcmp(command, "match");
-  if (!check && !match && strcmp(command, "tournament")) die("unknown command", command);
+  g_ant_sampled=!strcmp(command,"tournament");
+  if(!check && !match && !g_ant_sampled && strcmp(command,"exaustive-tournament")) die("unknown command",command);
+  if(!g_ant_sampled && (opponents || pairingSeed)) die("--opponents and --pairing-seed require ant tournament",NULL);
+  if(pairingSeed && !*pairingSeed) die("empty pairing seed",NULL);
+  g_ant_opponentsRequested=opponents?opponents:4;
+  g_ant_pairingSeed=pairingSeed?pairingSeed:"league-v1";
+  g_ant_focus=focus;
   if (match && ndirs != 2) die("match needs exactly two colony folders", NULL);
   if (check && !ndirs) die("check needs at least one colony folder", NULL);
 
@@ -596,7 +734,9 @@ int main(int argc, char **argv) {
       while (i < rounds) {
         size_t n = strlen(prefix) + 16;
         char *s = malloc(n);
+        if(!s) die("out of memory",NULL);
         snprintf(s, n, "%s-%d", prefix, i + 1);
+        g_ant_generatedSeeds[g_ant_nseeds]=s;
         g_ant_seeds[g_ant_nseeds++] = s;
         i++;
       }
@@ -645,37 +785,10 @@ int main(int argc, char **argv) {
     }
     if (f < 0) die("--focus: no loaded colony with id", focus);
   }
-  size_t total=(size_t)g_ant_ncolonies*(size_t)(g_ant_ncolonies-1)*(size_t)g_ant_nmaps*(size_t)g_ant_nseeds;
-  if(total>250000) die("schedule exceeds 250000 games",NULL);
-  g_ant_games=calloc(total,sizeof *g_ant_games);
-  if (!g_ant_games) die("out of memory", NULL);
-  {
-    int k = 0;
-    while (k < g_ant_nseeds) {
-      int i = 0;
-      while (i < g_ant_ncolonies) {
-        int j = i + 1;
-        while (j < g_ant_ncolonies) {
-          if(f<0 || i==f || j==f) {
-          {
-            int m = 0;
-            while (m < g_ant_nmaps) {
-              int seat = 0;
-              while (seat < 2) {
-                g_ant_games[g_ant_ngames++] = (Game){.a=seat?j:i,.b=seat?i:j,.map=m,.seed=k,.seat=seat};
-                seat++;
-              }
-              m++;
-            }
-          }
-          }
-          j++;
-        }
-        i++;
-      }
-      k++;
-    }
-  }
+  schedule_games(f);
+  if(g_ant_sampled && !g_ant_jsonStdout)
+    printf("Sampled competition: %d pairs, %d games; %d opponents requested, %d effective.\n",
+        g_ant_pairCount,g_ant_ngames,g_ant_opponentsRequested,g_ant_opponentsEffective);
   if (jobs < 1) jobs = 1;
   if (jobs > g_ant_ngames) jobs = g_ant_ngames;
   if (jobs > 256) jobs = 256;

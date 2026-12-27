@@ -34,6 +34,12 @@ const read=f=>JSON.parse(fs.readFileSync(dir+'/'+f));
 const normal=read('normal.json'),record=read('run.json');delete record.timeline;assert.deepEqual(record,normal);
 assert.equal(read('info').cycles.length,6);assert.equal(read('radius-around').tiles.length,25);assert.equal(read('radius-visible').radius,2);assert.equal(read('around').tiles.length,9);assert.deepEqual(read('around').tiles[0].dx,-1);assert(!Object.hasOwn(read('stored').ant??read('stored'),'sensing'));
 const teams=normal.teams;assert.equal(read('profile').lines.reduce((n,e)=>n+e.fees,0),Object.values(teams[0].fees).reduce((a,b)=>a+b,0));
-const inspect=require('./tools/inspect');assert.equal(inspect.standings(read('one.json')).length,9);
+const inspect=require('./tools/inspect');
+const expected=fs.readdirSync('colonies').filter(d=>!d.startsWith('.')&&fs.existsSync('colonies/'+d+'/colony.json')).map(d=>JSON.parse(fs.readFileSync('colonies/'+d+'/colony.json')).id).sort();
+assert.deepEqual(inspect.standings(read('one.json')).map(s=>s.id).sort(),expected);
+const r=read('one.json'),degree=Math.min(4,expected.length-1);
+assert.equal(r.tournament.opponentsRequested,4);
+assert.equal(r.tournament.opponentsEffective,degree);
+assert.equal(r.games.length,expected.length*degree);
 console.log('integration tests passed');
 JS

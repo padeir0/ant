@@ -25,11 +25,11 @@ Read this file first, then the relevant sections of [spec.md](spec.md) and [styl
    Use `--replay` for unstored cycles. Other useful queries: ant, tile, track, history, visible, events, diff, radius, visits, energy.
 5. Use tunables for policy constants (global to a colony, no VM cost):
    `.tune REFUEL 900 700 1100 100`; then `set-l r0, REFUEL -> r1` in any class.
-   `./ant tune A --map maps/campaign/08.antmap --opponent B --seeds train-1,train-2 --out /tmp/tuned`.
+   `./ant tune A --map maps/campaign/08.antmap --opponent B --rounds 2 --prefix train --out /tmp/tuned`.
    Without --out, scores are reported without writing files. With no opponent, the original input is frozen as the opponent on duel maps; solo maps optimize survival/depletion. Search changes one grid step at a time, prefers fewer faults, then points, then energy share (solo: survival and depletion). Stop at a local maximum or explicit --max-evals. A local maximum is not a global maximum; avoid overfitting.
-6. Test held-out seeds, both seats and different maps:
-   `./ant tournament --maps rich-cave,desert,maze --seeds holdout-1,holdout-2 --jobs 4 --report /tmp/report.md --json /tmp/results.json`.
-   `node tools/inspect.js standings /tmp/results.json`. With no explicit paths the tournament uses the nine roster directories. Never tune on the holdout you use to report final strength.
+6. Screen candidates with sampled opponents; test held-out seeds, both seats and different maps:
+   `./ant tournament --opponents 4 --maps rich-cave,desert,maze --rounds 2 --prefix holdout --jobs 4 --report /tmp/report.md --json /tmp/results.json`.
+   `node tools/inspect.js standings /tmp/results.json`. Without explicit paths it loads the roster directories and samples up to four opponents per colony by default. Use --focus ID with a fixed explicit panel to compare candidates, --pairing-seed to rotate pairings, and ant exaustive-tournament for the old full round robin. Read [competition.md](competition.md) for the staged competition workflow. Never tune on the holdout you use to report final strength.
 7. Campaign: `./ant campaign list`, `./ant campaign describe N`, `./ant campaign run N PATH` (does not change progress); `submit` enforces unlocking. Solo levels need 50% depletion and survival. Duel levels need a victory without faults. Starting class construction cost must not exceed 16000 excluding attempt fee.
 
 ## Engine changes

@@ -185,7 +185,9 @@ Campaign fixtures preserve all 14 original grids, seeds and solo/duel goals. Sta
 
 ## 9. Native and browser contracts
 
-- Native `ant match|tournament|check|campaign|serve` and `antquery`; no JavaScript simulator. Input colonies consist of `colony.json` (id/name/queen/files) and class files. The C library takes in-memory sources.
+- Native `ant match|tournament|exaustive-tournament|check|tune|campaign|serve` and `antquery`; no JavaScript simulator. Input colonies consist of `colony.json` (id/name/queen/files) and class files. The C library takes in-memory sources.
+- Native tournament: the default tournament uses a deterministic balanced sparse pairing graph, with `--opponents N` (default four) and `--pairing-seed TEXT`. It clamps the degree to roster size minus one and rounds down an odd degree for an odd roster (rejecting zero); `--focus` samples at most N rivals without a parity restriction. Every scheduled pair plays all requested map/seed combinations in both seats. Sampled standings use points per game; JSON schema 2 adds a tournament object (mode, requested/effective opponent counts, pairs, pairingSeed, focus). `exaustive-tournament` retains the previous complete round robin or complete focus schedule. See [competition.md](competition.md).
+- Native tuner: `--rounds N` (1–64) generates reproducible strings PREFIX-1 through PREFIX-N, with optional `--prefix` (default tune), mutually exclusive with `--seeds`. Each evaluation uses the same seeds and both seats on duels; coordinate ascent is unchanged.
 - `ant serve` uses a single in-memory session, localhost 127.0.0.1 only. Host/Origin checks; saves under colonies/ and maps/ using confined directory handles.
 - Emscripten compiles the same headers into embedded Wasm. The root index uses relative static paths; GitHub Actions builds and deploys the complete site. No historical profiles or tournament archives.
 - JSON schema 2: report version, map/colony hashes, seed, seat, result, per-team energy/count/awake, births, deaths, peak, faults, opcode counts and fees, optional timeline.

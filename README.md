@@ -1,7 +1,7 @@
 <!-- MIT License — Copyright 2025 Artur Iure Vianna Fernandes -->
 # Ant
 
-A compact, self-contained programmable-ant simulation. One C99 engine, two interfaces: a native machine-oriented CLI and a human browser editor. Nine current competitors, fourteen campaign levels, no archived colonies or duplicate JS simulation.
+A compact, self-contained programmable-ant simulation. One C99 engine, two interfaces: a native machine-oriented CLI and a human browser editor. A roster of current competitors, fourteen campaign levels, no archived colonies or duplicate JS simulation.
 
 ## Build and play
 
@@ -17,7 +17,8 @@ Native build: POSIX, GCC/Clang, pthreads, libm. Node is needed for asset embeddi
 ```sh
 ./ant check examples/starter examples/forager
 ./ant match examples/starter examples/forager --maps maps/sand-gate.antmap --seeds demo --json run.json --timeline 100
-./ant tournament --rounds 10 --jobs 4 --report report.md --json results.json
+./ant tournament --opponents 4 --rounds 10 --jobs 4 --report report.md --json results.json
+./ant exaustive-tournament --maps rich-cave --rounds 2
 node tools/inspect.js standings results.json
 ./ant campaign list
 ./ant campaign describe 1
@@ -25,7 +26,7 @@ node tools/inspect.js standings results.json
 ./ant campaign submit 1 examples/starter
 ```
 
-Use `--seat 1` to reverse a match, `--cycles N` for a cap, `--set costs.move=5` for rules. `--maps` accepts CSV names `rich-cave,desert,maze` or fixed files. `--csv FILE` produces a row per match; `--json -` produces only JSON. `ant help` lists flags. Campaign grids, seeds and opponent order are original; colonies are migrated to Ant 2.0. Historical balance results are not comparable. The default tournament uses the nine current colonies; Grazer is campaign-only.
+Use `--seat 1` to reverse a match, `--cycles N` for a cap, `--set costs.move=5` for rules. `--maps` accepts CSV names `rich-cave,desert,maze` or fixed files. `--csv FILE` produces a row per match; `--json -` produces only JSON. `ant help` lists flags. Campaign grids, seeds and opponent order are original; colonies are migrated to Ant 2.0. Historical balance results are not comparable. The default tournament samples a balanced set of opponents from the roster (four per colony by default); Grazer is campaign-only. Use **ant exaustive-tournament** for the original complete round robin, or **ant tournament --focus ID** with an explicit panel for challenger evaluation. See [competition.md](competition.md) for development, budgets and holdout procedures.
 
 ## Ant 2.0: live sensing
 
@@ -43,11 +44,11 @@ set-l r0, REFUEL -> r1
 ```
 
 ```sh
-./ant tune colonies/champion-1 --map maps/campaign/11.antmap --seeds train-1,train-2 --out /tmp/champion-tuned
+./ant tune colonies/champion-1 --map maps/campaign/11.antmap --rounds 2 --prefix train --out /tmp/champion-tuned
 ./ant tune /tmp/champion-tuned --map maps/campaign/11.antmap --opponent colonies/champion-1 --seeds holdout --max-evals 1
 ```
 
-Values are colony-wide constants on a finite grid (both INITIAL and MAX must align with MIN + k·STEP). The search is deterministic best-improvement coordinate ascent, with both seats and a frozen opponent for duels. It minimizes candidate faults, then maximizes win/draw points, then total energy share; solo maps instead score success, survival and depletion. Without --out it prints the best values only. With --out it creates a new colony directory, never overwrites input; --max-evals caps search without claiming a local maximum if not verified. Use a fresh seed set to test generalization. See [bench/tuning.md](bench/tuning.md).
+Values are colony-wide constants on a finite grid (both INITIAL and MAX must align with MIN + k·STEP). The search is deterministic best-improvement coordinate ascent, with both seats and a frozen opponent for duels. It minimizes candidate faults, then maximizes win/draw points, then total energy share; solo maps instead score success, survival and depletion. Without --out it prints the best values only. With --out it creates a new colony directory, never overwrites input; --max-evals caps search without claiming a local maximum if not verified. Use either --seeds with an explicit list or --rounds N with optional --prefix TEXT to generate 1–64 deterministic seeds (default prefix tune). Use a fresh seed set to test generalization. See [bench/tuning.md](bench/tuning.md).
 
 ## Record and ask questions
 

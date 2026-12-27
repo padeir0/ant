@@ -67,9 +67,9 @@ Extract the archive into the repository’s `colonies/` directory (creating `col
 ```sh
 make
 ./ant check colonies/myrmidon
-./ant tournament --focus myrmidon --maps rich-cave,desert,maze \
+./ant exaustive-tournament --focus myrmidon --maps rich-cave,desert,maze \
   --seeds myrmidon-final-01,myrmidon-final-02,myrmidon-final-03,myrmidon-final-04,myrmidon-final-05,myrmidon-final-06,myrmidon-final-07,myrmidon-final-08
-./ant tournament --focus myrmidon \
+./ant exaustive-tournament --focus myrmidon \
   --maps maps/chokepoint.antmap,maps/close-contact.antmap,maps/maze.antmap,maps/open-harvest.antmap,maps/rich-scaling.antmap,maps/sand-gate.antmap,maps/scarce.antmap \
   --seeds myrmidon-final-01,myrmidon-final-02,myrmidon-final-03,myrmidon-final-04
 for i in $(seq 1 14); do ./ant campaign run "$i" colonies/myrmidon; done

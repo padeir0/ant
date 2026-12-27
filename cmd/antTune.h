@@ -112,9 +112,10 @@ static inline int i_antTune_write(const char *dir,const char *out,const Colony *
   return ok;
 }
 static inline int antTune_command(int argc,char **argv) {
-  if(argc<3) { fprintf(stderr,"usage: ant tune COLONY --map MAP [--opponent COLONY] [--seeds S1,S2] [--cycles N] [--max-evals N] [--out NEW_DIR]\n"); return 2; }
+  if(argc<3) { fprintf(stderr,"usage: ant tune COLONY --map MAP [--opponent COLONY] [--seeds S1,S2 | --rounds N [--prefix TEXT]] [--cycles N] [--max-evals N] [--out NEW_DIR]\n"); return 2; }
   AntTune t={0}; const char *dir=argv[2],*opponent=NULL,*out=NULL;
-  char *seeds=NULL,err[512]=""; int budget=0,rc=2;
+  char *seeds=NULL,*generated[64]={0},err[512]="";
+  const char *prefix=NULL; int rounds=0,budget=0,rc=2;
   int i=3;
   while(i<argc) {
     if(i+1>=argc) { snprintf(err,sizeof err,"missing value for %s",argv[i]); goto done; }
@@ -123,13 +124,20 @@ static inline int antTune_command(int argc,char **argv) {
     else if(!strcmp(flag,"--opponent")) opponent=value;
     else if(!strcmp(flag,"--out")) out=value;
     else if(!strcmp(flag,"--seeds")) { free(seeds); seeds=strdup(value); if(!seeds) goto done; }
-    else if(!strcmp(flag,"--cycles") || !strcmp(flag,"--max-evals")) {
+    else if(!strcmp(flag,"--prefix")) prefix=value;
+    else if(!strcmp(flag,"--rounds")) {
+      char *end; long v=strtol(value,&end,10);
+      if(!*value || *end || v<1 || v>64) { snprintf(err,sizeof err,"--rounds must be 1–64"); goto done; }
+      rounds=(int)v;
+    } else if(!strcmp(flag,"--cycles") || !strcmp(flag,"--max-evals")) {
       char *end; long v=strtol(value,&end,10);
       if(!*value || *end || v<1 || v>1000000) { snprintf(err,sizeof err,"invalid %s",flag); goto done; }
       if(!strcmp(flag,"--cycles")) t.cycles=(int)v; else budget=(int)v;
     } else { snprintf(err,sizeof err,"unknown option %s",flag); goto done; }
   }
   if(!t.map) { snprintf(err,sizeof err,"--map is required"); goto done; }
+  if(seeds && rounds) { snprintf(err,sizeof err,"use either --seeds or --rounds"); goto done; }
+  if(prefix && (!rounds || !*prefix)) { snprintf(err,sizeof err,"--prefix needs --rounds and a nonempty value"); goto done; }
   if(out) {
     struct stat st;
     if(!lstat(out,&st) || errno!=ENOENT) { snprintf(err,sizeof err,"output must be a new directory: %s",out); goto done; }
@@ -140,6 +148,16 @@ static inline int antTune_command(int argc,char **argv) {
       char *next=strchr(p,','); if(next) *next++=0;
       if(!*p || t.nseeds>=64) { snprintf(err,sizeof err,"expected 1–64 nonempty seeds"); goto done; }
       t.seeds[t.nseeds++]=p; p=next;
+    }
+  } else if(rounds) {
+    if(!prefix) prefix="tune";
+    while(t.nseeds<rounds) {
+      size_t size=strlen(prefix)+16;
+      char *seed=malloc(size);
+      if(!seed) { snprintf(err,sizeof err,"out of memory"); goto done; }
+      snprintf(seed,size,"%s-%d",prefix,t.nseeds+1);
+      generated[t.nseeds]=seed;
+      t.seeds[t.nseeds++]=seed;
     }
   } else { t.seeds[t.nseeds++]="tune-1"; t.seeds[t.nseeds++]="tune-2"; }
   while(t.preset<antConfig_MAP_COUNT && strcmp(t.map,antConfig_mapName(t.preset))) t.preset++;
@@ -167,6 +185,7 @@ static inline int antTune_command(int argc,char **argv) {
   AntTuneScore current;
   if(!i_antTune_score(&t,indices,&current,err,sizeof err)) goto colonies_done;
   printf("map=%s opponent=%s seeds=%d seats=%d\n",t.map,t.solo?"none":opponent?opponent:"frozen input",t.nseeds,t.solo?1:2);
+  if(rounds) printf("generated seeds: %s-1 .. %s-%d\n",prefix,prefix,rounds);
   i_antTune_print("baseline",current);
   while(!localMax && (!budget || t.evaluations<budget)) {
     AntTuneScore best=current; int chosen=-1,chosenIndex=0,complete=1; i=0;
@@ -201,6 +220,7 @@ colonies_done:
   antAsm_free(&original); antAsm_free(&other);
 done:
   if(rc) fprintf(stderr,"ant tune: %s\n",*err?err:"failed");
+  i=0; while(i<64) free(generated[i++]);
   free((void *)t.source); free(seeds); return rc;
 }
 #endif
