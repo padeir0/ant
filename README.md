@@ -11,13 +11,13 @@ A compact, self-contained programmable-ant simulation. One C99 engine, two inter
 
 Native build: POSIX, GCC/Clang, pthreads, libm. Node is needed for asset embedding, inspection, benchmarks and integration tests. For standalone browser play, activate Emscripten (emsdk) and run `./rebuild`, then open root `index.html`. The engine is embedded in web/engine.js; no runtime packages or server are required.
 
-The browser workspace has three pages, using the same native or Wasm engine:
+The browser index is a launcher for three separate pages, using the same native or Wasm engine. Each workspace uses the full window; its title bar has a small Menu link back to the launcher.
 
-- **Sandbox** (`index.html`): edit assembly, import colony files under Colony, and choose the opponent, map, seed and cycle limit under Match. Import fixed `.antmap` files there; select None for solo testing.
-- **Campaign** (`campaign.html`): fixed levels and objectives. Run your colony, then click Next only after the level succeeds. Tips and the complete Ant 2.1 Docs are separate tabs.
+- **Sandbox** (`sandbox.html`): edit assembly, import colony files under Colony, and choose the opponent, map, seed and cycle limit under Match. Import fixed `.antmap` files there; select None for solo testing.
+- **Campaign** (`campaign.html`): fixed levels and objectives. Program the private campaign colony, then click Next only after the level succeeds. Tips and the complete Ant 2.1 Docs are separate tabs. No sandbox colony picker or file imports are available in Campaign.
 - **Map Editor** (`maps.html`): paint terrain, energy and spawn points, adjust size and cycle limit, import/export maps, or save and open a map in Sandbox. Select Pan or hold Shift to move the viewport; scroll to zoom.
 
-Click an ant to inspect its registers and private memory. Stats includes per-team resource and execution reports. Browser progress and custom assets use local storage; serve the pages from the same HTTP origin for reliable sharing between pages.
+Click an ant to inspect its registers and private memory. Stats includes per-team resource and execution reports. Campaign code and each sandbox colony draft are automatically retained in separate local storage namespaces, including across reload and level changes. Sandbox Save publishes the draft for sandbox use; copies of campaign opponents stay in browser storage rather than overwriting native campaign fixtures. Use Export for a disk copy. Existing shared saved colonies remain accessible from Sandbox only. Serve the pages from the same HTTP origin for reliable browser persistence.
 
 **GitHub Pages:** set Settings → Pages → Source to GitHub Actions. The included workflow builds and verifies WebAssembly and deploys the complete static site on every push to main. For branch-root publishing instead, run `./rebuild`, force-add generated web/engine.js, and push. `make dist` also produces a self-contained dist/ directory. The current archive includes all sources and static assets; web/engine.js is generated, not prebuilt.
 

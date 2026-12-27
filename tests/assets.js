@@ -7,9 +7,11 @@ const port=18083, server=cp.spawn('./ant',['serve','--port',String(port)],{stdio
  await new Promise((resolve,reject)=>{server.stdout.once('data',resolve);server.once('error',reject);server.once('exit',()=>reject(Error('server exited')));});
  const url='http://127.0.0.1:'+port;
  const get=async path=>{const r=await fetch(url+path);assert.equal(r.status,200);return r;};
- const html=await (await get('/')).text();assert.match(html,/web\/app\.js/);assert.match(html,/web\/style\.css/);
- for(const path of ['/web/app.js','/web/style.css','/web/assets.js','/web/map.js','/web/docs.js']) await get(path);
- for(const [path,mode] of [['/index.html','sandbox'],['/campaign.html','campaign'],['/maps.html','maps']]) {const html=await (await get(path)).text();assert(html.includes('data-mode="'+mode+'"'));assert.match(html,/web\/app\.js/);}
+ const html=await (await get('/')).text();assert.doesNotMatch(html,/web\/app\.js/);assert.match(html,/web\/style\.css/);
+ for(const path of ['sandbox.html','campaign.html','maps.html']) assert(html.includes('href="'+path+'"'));
+ assert.equal(await (await get('/index.html')).text(),html);
+ for(const path of ['/web/app.js','/web/style.css','/web/assets.js','/web/map.js','/web/docs.js','/web/workspace.js']) await get(path);
+ for(const [path,mode] of [['/sandbox.html','sandbox'],['/campaign.html','campaign'],['/maps.html','maps']]) {const html=await (await get(path)).text();assert(html.includes('data-mode="'+mode+'"'));assert.match(html,/web\/app\.js/);}
  const native=await (await get('/api/assets')).json();
  assert.deepEqual(native,staticAssets);
  const expected=new Set();

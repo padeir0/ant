@@ -11,4 +11,6 @@ Specification: spec.md §9 and the Web interface subsection. User authorized a s
 | Shared dependency-free JS shell; three actual HTML entry points | Implementation choice | Existing static/native/Wasm architecture |
 | Preserve formats, C engine, simulation rules, native saves and browser storage | Implementation choice | Scope and existing contracts |
 
-Stage 01 (01-web-refactor.md): implement, validate, deliver isolated patch. Do not change the engine, language, opponents, campaign maps, competitive balance or roster. No other stages authorized. Browser visual verification remains a separate acceptance check.
+Stage 01 (01-web-refactor.md): implement, validate, deliver isolated patch. Do not change the engine, language, opponents, campaign maps, competitive balance or roster. Browser visual verification remains a separate acceptance check.
+
+Stage 02 (02-launcher-workspaces.md): user requested a launcher-only index, removal of the persistent workspace menu, and independent campaign/sandbox editing. Authorized as a follow-up patch to stage 01. No engine changes. Browser verification remains pending.

@@ -1,13 +1,9 @@
 'use strict';
 const mode=document.body.dataset.mode||'sandbox';
 document.body.innerHTML=`
-<header class="window app-header">
-  <div class="titlebar app-title"><span class="app-icon" aria-hidden="true">✳</span><strong>Ant — ${mode==='maps'?'Map Editor':mode==='campaign'?'Campaign':'Sandbox'}</strong><span class="spacer"></span><span class="title-caption">Ant 2.1</span></div>
-  <nav aria-label="Pages"><a href="campaign.html" id="campaignMode">Campaign</a><a href="index.html" id="sandboxMode">Sandbox</a><a href="maps.html" id="mapMode">Map Editor</a><span class="spacer"></span><span id="backend" role="status">Connecting…</span><button id="mobileView" type="button">Board</button></nav>
-</header>
 <main id="workspace">
   <section id="editorPanel" class="window">
-    <div class="titlebar"><strong id="editorTitle">Colony editor</strong></div>
+    <div class="titlebar"><a class="title-menu" href="index.html" aria-label="Main menu">Menu</a><strong id="editorTitle">Colony editor</strong><span class="spacer"></span><span id="backend" role="status">Connecting…</span><button id="mobileView" type="button">Board</button></div>
     <section id="mission" hidden>
       <div class="mission-row"><strong id="levelTitle">Level</strong><span id="levelProgress"></span></div>
       <p id="objective"></p><div class="mission-row"><span id="missionStatus">Not completed</span><button id="nextLevel" disabled>Next &gt;</button></div>
@@ -27,7 +23,7 @@ document.body.innerHTML=`
         <button id="newColony">New</button><button id="importColony">Import…</button><button id="saveColony">Save</button><button id="exportColony">Export…</button>
         <input type="file" id="files" multiple accept=".ant,.json" hidden>
       </div>
-        <p class="hint">Import the .ant class files together with their optional colony.json manifest. Save retains changes for later sessions.</p>
+        <p class="hint">Import the .ant class files together with their optional colony.json manifest. Drafts are retained automatically in this browser. Save publishes the current draft as a sandbox colony.</p>
       </fieldset>
     </section>
     <section id="matchTab" class="tab-panel scroll-panel" data-panel="match" hidden>
@@ -53,11 +49,11 @@ document.body.innerHTML=`
         <button data-brush="pan" class="brush"><i class="tile">↔</i>Pan</button>
       </div><label>Food amount <input id="foodAmount" type="number" min="0" max="9007199254740991" value="500"></label><label><input id="mirror" type="checkbox"> Mirror terrain/food (180°)</label><p class="hint">Click or drag to paint. Spawn brushes move a single start; erase B with ground for a solo map. Scroll to zoom.</p><p id="mapValidation" role="status"></p></fieldset>
     </section>
-    <div class="editor-footer statusbar"><span id="diagnostic" role="status">Ready.</span><span id="fileInfo"></span></div>
+    <div class="editor-footer statusbar"><span id="diagnostic" role="status">Ready.</span><span id="draftStatus" role="status"></span><span id="fileInfo"></span></div>
   </section>
   <div id="splitter" role="separator" aria-label="Resize editor" aria-orientation="vertical" tabindex="0"><span></span></div>
   <section id="arenaPanel" class="window">
-    <div class="titlebar"><strong id="arenaTitle">Arena</strong><span class="spacer"></span><span id="cycle">Cycle 0</span></div>
+    <div class="titlebar"><a class="title-menu mobile-only" href="index.html" aria-label="Main menu">Menu</a><strong id="arenaTitle">Arena</strong><span class="spacer"></span><span id="cycle">Cycle 0</span><button id="mobileTools" type="button">Editor</button></div>
     <div class="playbar"><div id="simulationControls" class="button-row"><button id="run" class="primary">▶ Run</button><button id="pause">Ⅱ Pause</button><button id="step">Step</button><button id="reset">Reset</button><label>Speed <select id="speed"><option>1</option><option>10</option><option selected>100</option><option>500</option><option>1000</option></select></label></div><span class="spacer"></span><button id="fit">Fit</button></div>
     <div id="resultBanner" role="status" class="result" hidden><span id="resultIcon" aria-hidden="true"></span><div><strong id="resultTitle"></strong><div id="resultDetail"></div></div><button id="dismissResult" aria-label="Dismiss result">×</button></div>
     <div id="boardWrap" class="inset"><canvas id="board" aria-label="Simulation board"></canvas><div id="emptyBoard">Run a colony to view its arena.</div></div>
@@ -75,11 +71,38 @@ let colonies={},maps={},current=[],selected=0,frame=null,previewMap=null,mapDraf
 let running=false,busy=false,initialized=false,revision=0,runRequest=0,campaign=[],cleared=0,levelIndex=0,levelPassed=false;
 let camera={scale:1,x:0,y:0},points=new Map(),gesture=null;
 const number=v=>Number(v).toLocaleString(), escapeHtml=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
-const isMap=mode==='maps',isCampaign=mode==='campaign';
+const isMap=mode==='maps',isCampaign=mode==='campaign',isSandbox=mode==='sandbox';
+const drafts=isMap?null:AntWorkspace.create(mode,{getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value),keys:()=>Array.from({length:localStorage.length},(_,i)=>localStorage.key(i))});
 function message(text,error=false){$('diagnostic').textContent=text;$('diagnostic').className=error?'error':'';}
 function storage(key,fallback){try{return JSON.parse(localStorage.getItem(key))??fallback;}catch{return fallback;}}
 function store(key,value){try{localStorage.setItem(key,JSON.stringify(value));return true;}catch{message('Browser storage is unavailable.',true);return false;}}
-function remember(){const a=store('ant-colonies-v3',colonies),b=store('ant-maps',maps);return a&&b;}
+function rememberEntry(key,id,value){
+  // Merge the latest saved catalog rather than writing unrelated entries from this page.
+  const entries=Object.assign(Object.create(null),storage(key,{}));entries[id]=value;return store(key,entries);
+}
+function rememberColony(id){return rememberEntry('ant-colonies-v3',id,colonies[id]);}
+function rememberMap(id){return rememberEntry('ant-maps',id,maps[id]);}
+function showDraftStatus(){
+  if(!drafts)return;
+  const failed=drafts.hasUnsaved();
+  $('draftStatus').textContent=failed?'Draft not saved':'Draft saved';
+  $('draftStatus').className=failed?'error':'';
+}
+function persistDraft(){
+  if(!drafts||!current.length)return;
+  drafts.persist(current,selected);showDraftStatus();
+}
+if(drafts)window.addEventListener('beforeunload',e=>{
+  if(drafts?.hasUnsaved()){e.preventDefault();e.returnValue='';}
+});
+// Back/forward-cache restores may contain an old draft or native simulation
+// session after another workspace has run. Reload persisted drafts rather than
+// letting a stale editor overwrite them. Keep in-memory unsaved code on failure.
+window.addEventListener('pageshow',e=>{
+  if(!e.persisted||isMap)return;
+  if(drafts?.hasUnsaved())invalidate();
+  else location.reload();
+});
 function option(select,value,label=value){const o=document.createElement('option');o.value=value;o.textContent=label;select.append(o);}
 function fillSelect(id,entries){const s=$(id),previous=s.value;s.replaceChildren();for(const [value,label] of entries)option(s,value,label);if([...s.options].some(o=>o.value===previous))s.value=previous;}
 function refill(){
@@ -90,12 +113,12 @@ function refill(){
   fillSelect('editMapSelect',[['','New / unsaved'],...fixed]);
 }
 function className(source){return /^\s*\.class\s+([\w-]+)/mi.exec(source)?.[1]||'';}
-function loadCurrent(id){if(!colonies[id])return;current=clone(colonies[id]);selected=0;refreshFiles();}
+function loadCurrent(id){if(!isSandbox||!colonies[id])return;const draft=drafts.load(id,colonies[id]);current=draft.colony;selected=draft.selected;drafts.select(id);refreshFiles();persistDraft();}
 function refreshFiles(){
   const tabs=$('tabs');tabs.replaceChildren();$('queen').replaceChildren();
   for(let i=2;i<current.length;i+=2){
     const b=document.createElement('button');b.textContent=current[i];b.className=i===2+selected*2?'active':'';
-    b.setAttribute('role','tab');b.setAttribute('aria-selected',String(i===2+selected*2));b.onclick=()=>{selected=(i-2)/2;refreshFiles();};tabs.append(b);
+    b.setAttribute('role','tab');b.setAttribute('aria-selected',String(i===2+selected*2));b.onclick=()=>{selected=(i-2)/2;refreshFiles();persistDraft();};tabs.append(b);
     const name=className(current[i+1]);if(name)option($('queen'),name);
   }
   $('queen').value=current[1];editor.value=current[3+selected*2]||'';highlight();
@@ -112,15 +135,16 @@ function highlight(){
 }
 function scrollCode(){$('highlight').scrollTop=editor.scrollTop;$('highlight').scrollLeft=editor.scrollLeft;$('gutter').scrollTop=editor.scrollTop;}
 editor.addEventListener('scroll',scrollCode);
-editor.addEventListener('input',()=>{if(current.length)current[3+selected*2]=editor.value;invalidate();highlight();});
+editor.addEventListener('input',()=>{if(current.length){current[3+selected*2]=editor.value;persistDraft();}invalidate();highlight();});
 editor.addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();editor.setRangeText('    ',editor.selectionStart,editor.selectionEnd,'end');editor.dispatchEvent(new Event('input'));}});
-$('queen').onchange=()=>{current[1]=$('queen').value;invalidate();};
+$('queen').onchange=()=>{current[1]=$('queen').value;persistDraft();invalidate();};
 $('colony').onchange=()=>{loadCurrent($('colony').value);invalidate();};
 $('opponent').onchange=()=>invalidate();
-$('addClass').onclick=()=>{const name=prompt('Class name','worker');if(!name||!/^[\w-]+$/.test(name)||current.includes(name+'.ant'))return;current.push(name+'.ant','.class '+name+'\n.size 500\n.memory 0\n.radius 0\nloop:\n    harvest\n    goto loop\n');selected=(current.length-4)/2;refreshFiles();invalidate();};
-$('removeClass').onclick=()=>{if(current.length<=4)return;const name=className(current[3+selected*2]);if(name===current[1]){message('Select another starting class first.',true);return;}current.splice(2+selected*2,2);selected=0;refreshFiles();invalidate();};
-$('newColony').onclick=()=>{const id=prompt('New colony ID','my-colony');if(!id||!/^[\w-]+$/.test(id)||colonies[id])return;current=[id,'queen','queen.ant','.class queen\n.size 15000\n.memory 0\n.radius 1\nloop:\n    harvest\n    rand-dir -> r0, r1\n    move r0, r1\n    goto loop\n'];colonies[id]=clone(current);refill();$('colony').value=id;selected=0;refreshFiles();invalidate();showTab('editor');};
+$('addClass').onclick=()=>{const name=prompt('Class name','worker');if(!name||!/^[\w-]+$/.test(name)||current.includes(name+'.ant'))return;current.push(name+'.ant','.class '+name+'\n.size 500\n.memory 0\n.radius 0\nloop:\n    harvest\n    goto loop\n');selected=(current.length-4)/2;refreshFiles();persistDraft();invalidate();};
+$('removeClass').onclick=()=>{if(current.length<=4)return;const name=className(current[3+selected*2]);if(name===current[1]){message('Select another starting class first.',true);return;}current.splice(2+selected*2,2);selected=0;refreshFiles();persistDraft();invalidate();};
+$('newColony').onclick=()=>{if(!isSandbox)return;const id=prompt('New colony ID','my-colony');if(!id||!/^[\w-]+$/.test(id)||colonies[id])return;current=[id,'queen','queen.ant','.class queen\n.size 15000\n.memory 0\n.radius 1\nloop:\n    harvest\n    rand-dir -> r0, r1\n    move r0, r1\n    goto loop\n'];colonies[id]=clone(current);rememberColony(id);refill();$('colony').value=id;selected=0;drafts.select(id);refreshFiles();persistDraft();invalidate();showTab('editor');};
 async function importFiles(files){
+  if(!isSandbox)return;
   try{
     let manifest=null,defs=[];for(const f of files){const text=await f.text();if(f.name.endsWith('.json'))manifest=JSON.parse(text);else if(f.name.endsWith('.ant'))defs.push([f.name,text]);}
     if(!defs.length)throw Error('Select at least one .ant file (and its optional colony.json).');
@@ -129,18 +153,31 @@ async function importFiles(files){
     if(manifest?.files){const lookup=new Map(defs);defs=manifest.files.map(f=>[f,lookup.get(f)]);if(defs.some(v=>v[1]===undefined))throw Error('Manifest lists missing class files.');}
     if(!defs.some(([,src])=>className(src)===start))throw Error('Starting class is missing.');
     if(colonies[id]&&!confirm('Replace colony '+id+'?'))return;
-    current=[id,start,...defs.flat()];colonies[id]=clone(current);refill();$('colony').value=id;selected=0;refreshFiles();invalidate();remember();showTab('editor');message('Imported '+defs.length+' classes.');
+    current=[id,start,...defs.flat()];colonies[id]=clone(current);rememberColony(id);refill();$('colony').value=id;selected=0;drafts.select(id);refreshFiles();persistDraft();invalidate();showTab('editor');message('Imported '+defs.length+' classes.');
   }catch(e){message(e.message,true);}
 }
-$('importColony').onclick=()=>$('files').click();
+$('importColony').onclick=()=>{if(isSandbox)$('files').click();};
 $('files').onchange=e=>{importFiles([...e.target.files]);e.target.value='';};
 $('editorPanel').ondragover=e=>{if(e.dataTransfer.types.includes('Files'))e.preventDefault();};
-$('editorPanel').ondrop=e=>{e.preventDefault();const files=[...e.dataTransfer.files];if(files.length===1&&files[0].name.endsWith('.antmap'))loadMapFile(files[0],!isMap);else if(!isMap)importFiles(files);};
+$('editorPanel').ondrop=e=>{e.preventDefault();if(isCampaign)return;const files=[...e.dataTransfer.files];if(files.length===1&&files[0].name.endsWith('.antmap'))loadMapFile(files[0],!isMap);else if(isSandbox)importFiles(files);};
 function download(name,content,mime='text/plain'){const url=URL.createObjectURL(new Blob([content],{type:mime}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
-$('exportColony').onclick=()=>{if(!current.length)return;const files=[];for(let i=2;i<current.length;i+=2){files.push(current[i]);download(current[i],current[i+1]);}download('colony.json',JSON.stringify({id:current[0],name:current[0],queen:current[1],files},null,2),'application/json');};
+$('exportColony').onclick=()=>{if(!isSandbox||!current.length)return;const files=[];for(let i=2;i<current.length;i+=2){files.push(current[i]);download(current[i],current[i+1]);}download('colony.json',JSON.stringify({id:current[0],name:current[0],queen:current[1],files},null,2),'application/json');};
 async function post(path,body){const response=await fetch(new URL('api/'+path,document.baseURI),{method:'POST',headers:{'Content-Type':'text/plain'},body});if(!response.ok)throw Error(await response.text());return response.json();}
-$('saveColony').onclick=async()=>{if(!current.length)return;const id=current[0];try{if(native)await post('save-colony',JSON.stringify(current));colonies[id]=clone(current);const saved=remember();refill();$('colony').value=id;if(native||saved)message(native?'Saved to colonies/'+id:'Saved in browser.');}catch(e){message(e.message,true);}};
+$('saveColony').onclick=async()=>{
+  if(!isSandbox||!current.length)return;
+  const snapshot=clone(current),id=snapshot[0];
+  // Sandbox copies of campaign opponents must not replace the native fixtures.
+  const protectedOpponent=campaign.some(l=>l[4]!=='solo'&&l[5]===id);
+  const saveNative=native&&!protectedOpponent;
+  try{
+    if(saveNative)await post('save-colony',JSON.stringify(snapshot));
+    colonies[id]=snapshot;const saved=rememberColony(id);refill();
+    if(current[0]===id)$('colony').value=id;
+    if(saveNative||saved)message(saveNative?'Saved to colonies/'+id:protectedOpponent?'Saved sandbox copy in browser (campaign fixture unchanged).':'Saved in browser.');
+  }catch(e){message(e.message,true);}
+};
 function showTab(name){
+  if(isMap||(isCampaign&&['match','colony'].includes(name))||(!isCampaign&&name==='tips'))return;
   document.querySelectorAll('[data-panel]').forEach(p=>p.hidden=p.dataset.panel!==name);
   document.querySelectorAll('[data-tab]').forEach(b=>{const active=b.dataset.tab===name;b.classList.toggle('active',active);b.setAttribute('aria-selected',String(active));b.tabIndex=active?0:-1;});
 }
@@ -359,7 +396,7 @@ async function loadMapFile(f,forSandbox){
     if(forSandbox){
       if(isCampaign)return;
       if(maps[name]&&!confirm('Replace map '+name+'?'))return;
-      maps[name]=text;remember();refill();$('map').value=name;if(!p.grid.includes('1'))$('opponent').value='';invalidate();showTab('match');
+      maps[name]=text;rememberMap(name);refill();$('map').value=name;if(!p.grid.includes('1'))$('opponent').value='';invalidate();showTab('match');
     }else{$('editMapSelect').value='';loadDraft(p,name);}
     message('Imported '+name);
   }catch(e){message(e.message,true);}
@@ -372,14 +409,14 @@ async function saveMap(){
     const [name,content]=mapContent();
     if(maps[name]&&$('editMapSelect').value!==name&&!confirm('Replace map '+name+'?'))return null;
     if(native)await post('save-map',JSON.stringify([name,content]));
-    maps[name]=content;const saved=remember();refill();$('editMapSelect').value=name;
+    maps[name]=content;const saved=rememberMap(name);refill();$('editMapSelect').value=name;
     if(!native&&!saved)return null;message('Saved '+name);return name;
   }catch(e){message(e.message,true);return null;}
 }
 $('saveMap').onclick=saveMap;
-$('testMap').onclick=async()=>{const name=await saveMap();if(name)location.href='index.html?map='+encodeURIComponent(name);};
-function showBoard(show){document.body.classList.toggle('board-view',show);$('mobileView').textContent=show?(isMap?'Tools':'Editor'):'Board';requestAnimationFrame(fit);}
-$('mobileView').onclick=()=>showBoard(!document.body.classList.contains('board-view'));
+$('testMap').onclick=async()=>{const name=await saveMap();if(name)location.href='sandbox.html?map='+encodeURIComponent(name);};
+function showBoard(show){document.body.classList.toggle('board-view',show);requestAnimationFrame(fit);}
+$('mobileView').onclick=()=>showBoard(true);$('mobileTools').onclick=()=>showBoard(false);
 const split=$('splitter');let splitDrag=false;
 function resizeEditor(n,persist=true){n=Number.isFinite(n)?Math.max(28,Math.min(72,n)):60;document.documentElement.style.setProperty('--editor',n+'%');if(persist)store('ant-split-'+mode,n);}
 resizeEditor(Number(storage('ant-split-'+mode,isMap?32:60)),false);
@@ -390,10 +427,9 @@ split.onkeydown=e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefau
 function loadScript(file){return new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=file;s.onload=resolve;s.onerror=()=>reject(Error(file+' not built'));document.head.append(s);});}
 async function boot(){
   $('editorPanel').inert=true;$('arenaPanel').inert=true;
-  const active=$(isCampaign?'campaignMode':isMap?'mapMode':'sandboxMode');active.classList.add('active');active.setAttribute('aria-current','page');
-  $('mission').hidden=!isCampaign;document.querySelector('[data-tab="tips"]').hidden=!isCampaign;document.querySelector('[data-tab="match"]').hidden=isCampaign;
+  $('mission').hidden=!isCampaign;document.querySelector('[data-tab="tips"]').hidden=!isCampaign;document.querySelector('[data-tab="match"]').hidden=!isSandbox;document.querySelector('[data-tab="colony"]').hidden=!isSandbox;
   $('panelTabs').hidden=isMap;$('mapControls').hidden=!isMap;$('simulationControls').hidden=isMap;$('stats').hidden=isMap;
-  $('editorTitle').textContent=isMap?'Map tools':'Colony editor';$('arenaTitle').textContent=isMap?'Map canvas':'Arena';
+  $('editorTitle').textContent=isMap?'Map Editor':isCampaign?'Campaign':'Sandbox';$('arenaTitle').textContent=isMap?'Map canvas':'Arena';$('mobileTools').textContent=isMap?'Tools':'Editor';$('draftStatus').hidden=isMap;
   if(isMap){document.querySelectorAll('[data-panel]').forEach(p=>p.hidden=true);setBrush('.');}else showTab('editor');
   renderDocs();message('Loading assets…');
   try{if(['localhost','127.0.0.1','[::1]'].includes(location.hostname)){const res=await fetch(new URL('api/assets',document.baseURI));if(res.ok){assets=await res.json();native=true;}}}catch{}
@@ -402,18 +438,23 @@ async function boot(){
     if(!isMap){try{await loadScript('web/engine.js');if(typeof createAntModule==='function')wasm=await createAntModule();}catch(e){message(e.message,true);}}
   }
   $('backend').textContent=native?'Native C':isMap?'Offline':wasm?'WebAssembly':'Engine not built';
-  colonies=Object.assign(Object.create(null),assets.colonies,storage('ant-colonies-v3',{}));maps=Object.assign(Object.create(null),assets.maps,storage('ant-maps',{}));
+  colonies=isSandbox?Object.assign(Object.create(null),drafts.recover(),assets.colonies,storage('ant-colonies-v3',{})):Object.create(null);
+  maps=Object.assign(Object.create(null),assets.maps,isCampaign?{}:storage('ant-maps',{}));
   // Campaign fixtures and opponents always use the bundled versions, not local overrides.
   for(const key of Object.keys(assets.maps))if(key.startsWith('campaign/'))maps[key]=assets.maps[key];
   campaign=assets.campaign.trim().split('\n').filter(Boolean).map(l=>l.split('|'));
   cleared=Math.max(0,Math.min(campaign.length,Math.floor(Number(storage('ant-campaign',0)))||0));
   refill();ready=true;$('editorPanel').inert=false;$('arenaPanel').inert=false;
   if(isMap){loadDraft(AntMap.create(),'custom.antmap');message('Choose a brush, then click or drag on the map.');return;}
-  if(colonies[isCampaign?'starter':'champion-1'])$('colony').value=isCampaign?'starter':'champion-1';
-  if(colonies['champion-2'])$('opponent').value='champion-2';
-  loadCurrent($('colony').value);
-  if(isCampaign){levelIndex=Math.max(0,Math.min(cleared,campaign.length-1,Math.floor(Number(storage('ant-campaign-level',cleared)))||0));store('ant-campaign-level',levelIndex);chooseLevel();}
-  else{
+  if(isCampaign){
+    const draft=drafts.load();current=draft.colony;selected=draft.selected;refreshFiles();persistDraft();
+    levelIndex=Math.max(0,Math.min(cleared,campaign.length-1,Math.floor(Number(storage('ant-campaign-level',cleared)))||0));store('ant-campaign-level',levelIndex);chooseLevel();
+  }else{
+    const active=drafts.active();
+    if(colonies[active])$('colony').value=active;
+    else if(colonies['champion-1'])$('colony').value='champion-1';
+    if(colonies['champion-2'])$('opponent').value='champion-2';
+    loadCurrent($('colony').value);
     const requested=new URLSearchParams(location.search).get('map');
     if(requested&&maps[requested]){$('map').value=requested;try{if(!AntMap.parse(maps[requested]).grid.includes('1'))$('opponent').value='';}catch{}showTab('match');}
     invalidate();message('Edit a class, then check or run.');
