@@ -1,0 +1,11 @@
+{
+  "id": "homeostat",
+  "name": "Homeostat",
+  "queen": "queen",
+  "files": [
+    "queen.ant",
+    "defender.ant",
+    "worker.ant",
+    "vault.ant"
+  ]
+}

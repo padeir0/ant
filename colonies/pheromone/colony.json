@@ -1,0 +1,10 @@
+{
+  "id": "pheromone",
+  "name": "Pheromone",
+  "queen": "queen",
+  "files": [
+    "queen.ant",
+    "worker.ant",
+    "vault.ant"
+  ]
+}

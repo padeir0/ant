@@ -1,0 +1,73 @@
+antmap 1
+name: population-basin
+cycles: 100000
+food a 180
+food b 950
+food c 2200
+food d 5000
+food e 60
+map:
+################################################################
+#..............................................................#
+#..............................................................#
+#..............................................................#
+#..............................................................#
+#....cccccccccccc.......cccccccccccc........cccccccccccc.......#
+#....cccccccccccc.......cccccccccccc........cccccccccccc.......#
+#....cccccccccccc.......cccccccccccc........cccccccccccc.......#
+#....cccccccccccc.......cccccccccccc........cccccccccccc.......#
+#....cccccccccccc.......cccccccccccc........cccccccccccc.......#
+#....cccccccccccc.......cccccccccccc........cccccccccccc.......#
+#....cccccccccccc.......cccccccccccc........cccccccccccc.......#
+#....cccccccccccc.......cccccccccccc........cccccccccccc.......#
+#....cccccccccccc.......cccccccccccc........cccccccccccc.......#
+#....cccccccccccc.......cccccccccccc........cccccccccccc.......#
+#....cccccccccccc.......cccccccccccc........cccccccccccc.......#
+#..............................................................#
+#..............................................................#
+#..............................................................#
+#..............................................................#
+#..............................................................#
+#..............................................................#
+#..............................................................#
+#..............................................................#
+#..............................................................#
+#....cccccccccccc.......cccccccccccc........cccccccccccc.......#
+#....cccccccccccc.......cccccccccccc........cccccccccccc.......#
+#....cccccccccccc.......cccccccccccc........cccccccccccc.......#
+#....ccccccccccccccc....cccccccccccccccc....ccccccccccccccc....#
+#....ccccccccccccccc....cccccccccccccccc....ccccccccccccccc....#
+#....ccccccccccccccc....cccccccccccccccc....ccccccccccccccc....#
+#..0.ccccccccccccccc....cccccccccccccccc....ccccccccccccccc....#
+#....ccccccccccccccc....cccccccccccccccc....ccccccccccccccc.1..#
+#....ccccccccccccccc....cccccccccccccccc....ccccccccccccccc....#
+#....ccccccccccccccc....cccccccccccccccc....ccccccccccccccc....#
+#....ccccccccccccccc....cccccccccccccccc....ccccccccccccccc....#
+#.......cccccccccccc........cccccccccccc.......cccccccccccc....#
+#.......cccccccccccc........cccccccccccc.......cccccccccccc....#
+#.......cccccccccccc........cccccccccccc.......cccccccccccc....#
+#..............................................................#
+#..............................................................#
+#..............................................................#
+#..............................................................#
+#..............................................................#
+#..............................................................#
+#..............................................................#
+#..............................................................#
+#..............................................................#
+#.......cccccccccccc........cccccccccccc.......cccccccccccc....#
+#.......cccccccccccc........cccccccccccc.......cccccccccccc....#
+#.......cccccccccccc........cccccccccccc.......cccccccccccc....#
+#.......cccccccccccc........cccccccccccc.......cccccccccccc....#
+#.......cccccccccccc........cccccccccccc.......cccccccccccc....#
+#.......cccccccccccc........cccccccccccc.......cccccccccccc....#
+#.......cccccccccccc........cccccccccccc.......cccccccccccc....#
+#.......cccccccccccc........cccccccccccc.......cccccccccccc....#
+#.......cccccccccccc........cccccccccccc.......cccccccccccc....#
+#.......cccccccccccc........cccccccccccc.......cccccccccccc....#
+#.......cccccccccccc........cccccccccccc.......cccccccccccc....#
+#..............................................................#
+#..............................................................#
+#..............................................................#
+#..............................................................#
+################################################################

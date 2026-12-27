@@ -1,0 +1,8 @@
+; MIT License — Copyright 2025 Artur Iure Vianna Fernandes
+.class vault
+.size 3100
+.radius 0
+.memory 0
+
+hold:
+    goto hold

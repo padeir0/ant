@@ -1,0 +1,319 @@
+; MIT License — Copyright 2025 Artur Iure Vianna Fernandes
+.class queen
+.size 14000
+.radius 1
+.memory 16
+.tune MIN_FOOD 20 10 60 10
+.tune BACKOFF 8 2 20 2
+.tune DAUGHTERS 5 2 8 1
+.tune LOCAL_WORKERS 2 1 4 1
+.tune SETTLE_STEPS 8 4 16 2
+
+init:
+    goto loop if [15]
+    mov 1 -> [15]
+    rand 3 -> [0]
+    sub [0], 1 -> [0]
+    rand 3 -> [1]
+    sub [1], 1 -> [1]
+    goto loop
+
+; Decision loop: free observations before paid actions.
+loop:
+    energy -> r7
+    set-g [2], 0 -> r0
+    sub [2], r0 -> [2]
+    goto threats
+threats:
+    enemy-count -> r0
+    goto contact if r0
+    goto production
+contact:
+    goto bite0 if enemies[-1,-1]
+    goto bite1 if enemies[0,-1]
+    goto bite2 if enemies[1,-1]
+    goto bite3 if enemies[-1,0]
+    goto bite4 if enemies[1,0]
+    goto bite5 if enemies[-1,1]
+    goto bite6 if enemies[0,1]
+    goto bite7 if enemies[1,1]
+    goto production
+bite0:
+    set-ge r7, 13880 -> r0
+    goto full_contact if r0
+    goto hit0 if enemies[-1,-1]
+    goto production
+hit0:
+    attack -1, -1
+    energy -> r7
+    set-l r7, 13880 -> r0
+    goto bite0 if r0
+    goto loop
+bite1:
+    set-ge r7, 13880 -> r0
+    goto full_contact if r0
+    goto hit1 if enemies[0,-1]
+    goto production
+hit1:
+    attack 0, -1
+    energy -> r7
+    set-l r7, 13880 -> r0
+    goto bite1 if r0
+    goto loop
+bite2:
+    set-ge r7, 13880 -> r0
+    goto full_contact if r0
+    goto hit2 if enemies[1,-1]
+    goto production
+hit2:
+    attack 1, -1
+    energy -> r7
+    set-l r7, 13880 -> r0
+    goto bite2 if r0
+    goto loop
+bite3:
+    set-ge r7, 13880 -> r0
+    goto full_contact if r0
+    goto hit3 if enemies[-1,0]
+    goto production
+hit3:
+    attack -1, 0
+    energy -> r7
+    set-l r7, 13880 -> r0
+    goto bite3 if r0
+    goto loop
+bite4:
+    set-ge r7, 13880 -> r0
+    goto full_contact if r0
+    goto hit4 if enemies[1,0]
+    goto production
+hit4:
+    attack 1, 0
+    energy -> r7
+    set-l r7, 13880 -> r0
+    goto bite4 if r0
+    goto loop
+bite5:
+    set-ge r7, 13880 -> r0
+    goto full_contact if r0
+    goto hit5 if enemies[-1,1]
+    goto production
+hit5:
+    attack -1, 1
+    energy -> r7
+    set-l r7, 13880 -> r0
+    goto bite5 if r0
+    goto loop
+bite6:
+    set-ge r7, 13880 -> r0
+    goto full_contact if r0
+    goto hit6 if enemies[0,1]
+    goto production
+hit6:
+    attack 0, 1
+    energy -> r7
+    set-l r7, 13880 -> r0
+    goto bite6 if r0
+    goto loop
+bite7:
+    set-ge r7, 13880 -> r0
+    goto full_contact if r0
+    goto hit7 if enemies[1,1]
+    goto production
+hit7:
+    attack 1, 1
+    energy -> r7
+    set-l r7, 13880 -> r0
+    goto bite7 if r0
+    goto loop
+full_contact:
+    goto production
+
+; Allocate capital; unsuccessful attempts back off, not repeated every cycle.
+production:
+    energy -> r7
+    goto feed if [2]
+    set-ge [3], DAUGHTERS -> r0
+    goto choice_next0 if r0
+    set-ge r7, 8500 -> r0
+    goto choose0 if r0
+    goto feed
+choice_next0:
+    set-ge r7, 3800 -> r0
+    goto choose1 if r0
+    goto feed
+choose0:
+    mov 0 -> [6]
+    goto birth
+choose1:
+    mov 1 -> [6]
+    goto birth
+birth:
+    rand 8 -> r1
+    mov 8 -> r2
+birth_scan:
+    set-ge r1, 4 -> r0
+    add r1, r0 -> r0
+    mod r0, 3 -> r3
+    div r0, 3 -> r4
+    floor r4 -> r4
+    sub r3, 1 -> r3
+    sub r4, 1 -> r4
+    goto birth_next if tags[r3,r4]
+    energy -> [5]
+    set-e [6], 0 -> r0
+    goto birth0 if r0
+    goto birth1
+birth0:
+    spawn daughter, r3, r4
+    goto birth_result
+birth1:
+    set-g food[r3,r4], 80 -> r0
+    goto birth_next if r0
+    spawn vault, r3, r4
+    goto birth_result
+birth_result:
+    energy -> r7
+    sub [5], r7 -> r0
+    set-g r0, 75 -> r0
+    goto born if r0
+    mov BACKOFF -> [2]
+    goto feed
+born:
+    set-e [6], 0 -> r0
+    add [3], r0 -> [3]
+    set-e [6], 1 -> r0
+    add [13], r0 -> [13]
+    set-e [6], 2 -> r0
+    add [14], r0 -> [14]
+    goto loop
+birth_next:
+    add r1, 1 -> r1
+    mod r1, 8 -> r1
+    sub r2, 1 -> r2
+    goto birth_scan if r2
+    mov BACKOFF -> [2]
+    goto feed
+
+; Harvest gains before movement; never harvest when there is insufficient room.
+feed:
+    energy -> r7
+    set-l r7, 13975 -> r0
+    goto fed if r0
+    goto navigate
+fed:
+    set-ge food[0,0], MIN_FOOD -> r0
+    goto eat if r0
+    goto nearby
+eat:
+    harvest
+    mov 0 -> [4]
+    goto loop
+nearby:
+    set-ge food[-1,-1], MIN_FOOD -> r0
+    goto food0 if r0
+next_food0:
+    set-ge food[0,-1], MIN_FOOD -> r0
+    goto food1 if r0
+next_food1:
+    set-ge food[1,-1], MIN_FOOD -> r0
+    goto food2 if r0
+next_food2:
+    set-ge food[-1,0], MIN_FOOD -> r0
+    goto food3 if r0
+next_food3:
+    set-ge food[1,0], MIN_FOOD -> r0
+    goto food4 if r0
+next_food4:
+    set-ge food[-1,1], MIN_FOOD -> r0
+    goto food5 if r0
+next_food5:
+    set-ge food[0,1], MIN_FOOD -> r0
+    goto food6 if r0
+next_food6:
+    set-ge food[1,1], MIN_FOOD -> r0
+    goto food7 if r0
+next_food7:
+    goto navigate
+food0:
+    mov -1 -> r3
+    mov -1 -> r4
+    goto next_food0 if tags[-1,-1]
+    goto step
+food1:
+    mov 0 -> r3
+    mov -1 -> r4
+    goto next_food1 if tags[0,-1]
+    goto step
+food2:
+    mov 1 -> r3
+    mov -1 -> r4
+    goto next_food2 if tags[1,-1]
+    goto step
+food3:
+    mov -1 -> r3
+    mov 0 -> r4
+    goto next_food3 if tags[-1,0]
+    goto step
+food4:
+    mov 1 -> r3
+    mov 0 -> r4
+    goto next_food4 if tags[1,0]
+    goto step
+food5:
+    mov -1 -> r3
+    mov 1 -> r4
+    goto next_food5 if tags[-1,1]
+    goto step
+food6:
+    mov 0 -> r3
+    mov 1 -> r4
+    goto next_food6 if tags[0,1]
+    goto step
+food7:
+    mov 1 -> r3
+    mov 1 -> r4
+    goto next_food7 if tags[1,1]
+    goto step
+rest:
+    goto loop
+
+; Persistent headings, bounded search, and legal adjacent movements.
+navigate:
+    energy -> r7
+    set-l r7, 1400 -> r0
+    goto rest if r0
+choose_dir:
+    rand 12 -> r0
+    set-e r0, 0 -> r0
+    goto random_dir if r0
+    mov [0] -> r3
+    mov [1] -> r4
+    goto random_dir if tags[r3,r4]
+    goto step
+random_dir:
+    rand 8 -> r1
+    mov 8 -> r2
+walk_scan:
+    set-ge r1, 4 -> r0
+    add r1, r0 -> r0
+    mod r0, 3 -> r3
+    div r0, 3 -> r4
+    floor r4 -> r4
+    sub r3, 1 -> r3
+    sub r4, 1 -> r4
+    goto walk_next if tags[r3,r4]
+    goto step
+walk_next:
+    add r1, 1 -> r1
+    mod r1, 8 -> r1
+    sub r2, 1 -> r2
+    goto walk_scan if r2
+    goto rest
+step:
+    goto loop if tags[r3,r4]
+    move r3, r4
+    mov r3 -> [0]
+    mov r4 -> [1]
+    add [4], 1 -> [4]
+    goto loop

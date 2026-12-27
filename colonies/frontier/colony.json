@@ -1,0 +1,10 @@
+{
+  "id": "frontier",
+  "name": "Frontier",
+  "queen": "queen",
+  "files": [
+    "queen.ant",
+    "explorer.ant",
+    "vault.ant"
+  ]
+}

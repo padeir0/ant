@@ -1,0 +1,11 @@
+{
+  "id": "lifeline",
+  "name": "Lifeline",
+  "queen": "queen",
+  "files": [
+    "queen.ant",
+    "medic.ant",
+    "fighter.ant",
+    "vault.ant"
+  ]
+}

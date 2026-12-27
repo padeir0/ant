@@ -1,0 +1,459 @@
+; MIT License — Copyright 2025 Artur Iure Vianna Fernandes
+.class raider
+.size 5300
+.radius 2
+.memory 16
+
+init:
+    goto loop if [15]
+    mov 1 -> [15]
+    rand 3 -> [0]
+    sub [0], 1 -> [0]
+    rand 3 -> [1]
+    sub [1], 1 -> [1]
+    goto loop
+
+; Decision loop: free observations before paid actions.
+loop:
+    energy -> r7
+    set-g [2], 0 -> r0
+    sub [2], r0 -> [2]
+    goto threats
+threats:
+    enemy-count -> r0
+    goto contact if r0
+    goto production
+contact:
+    goto bite0 if enemies[-1,-1]
+    goto bite1 if enemies[0,-1]
+    goto bite2 if enemies[1,-1]
+    goto bite3 if enemies[-1,0]
+    goto bite4 if enemies[1,0]
+    goto bite5 if enemies[-1,1]
+    goto bite6 if enemies[0,1]
+    goto bite7 if enemies[1,1]
+    set-ge r7, 5180 -> r0
+    goto production if r0
+    goto deny0 if enemies[0,-2]
+    goto deny1 if enemies[2,0]
+    goto deny2 if enemies[0,2]
+    goto deny3 if enemies[-2,0]
+    goto deny4 if enemies[-2,-2]
+    goto deny5 if enemies[2,-2]
+    goto deny6 if enemies[2,2]
+    goto deny7 if enemies[-2,2]
+    goto production
+deny0:
+    goto production if tags[0,-1]
+    set-ge food[0,-1], MIN_FOOD -> r0
+    goto deny_step0 if r0
+    goto production
+deny_step0:
+    move 0, -1
+    goto loop
+deny1:
+    goto production if tags[1,0]
+    set-ge food[1,0], MIN_FOOD -> r0
+    goto deny_step1 if r0
+    goto production
+deny_step1:
+    move 1, 0
+    goto loop
+deny2:
+    goto production if tags[0,1]
+    set-ge food[0,1], MIN_FOOD -> r0
+    goto deny_step2 if r0
+    goto production
+deny_step2:
+    move 0, 1
+    goto loop
+deny3:
+    goto production if tags[-1,0]
+    set-ge food[-1,0], MIN_FOOD -> r0
+    goto deny_step3 if r0
+    goto production
+deny_step3:
+    move -1, 0
+    goto loop
+deny4:
+    goto production if tags[-1,-1]
+    set-ge food[-1,-1], MIN_FOOD -> r0
+    goto deny_step4 if r0
+    goto production
+deny_step4:
+    move -1, -1
+    goto loop
+deny5:
+    goto production if tags[1,-1]
+    set-ge food[1,-1], MIN_FOOD -> r0
+    goto deny_step5 if r0
+    goto production
+deny_step5:
+    move 1, -1
+    goto loop
+deny6:
+    goto production if tags[1,1]
+    set-ge food[1,1], MIN_FOOD -> r0
+    goto deny_step6 if r0
+    goto production
+deny_step6:
+    move 1, 1
+    goto loop
+deny7:
+    goto production if tags[-1,1]
+    set-ge food[-1,1], MIN_FOOD -> r0
+    goto deny_step7 if r0
+    goto production
+deny_step7:
+    move -1, 1
+    goto loop
+bite0:
+    set-ge r7, 5180 -> r0
+    goto full_contact if r0
+    goto hit0 if enemies[-1,-1]
+    goto production
+hit0:
+    attack -1, -1
+    energy -> r7
+    set-l r7, 5180 -> r0
+    goto bite0 if r0
+    goto loop
+bite1:
+    set-ge r7, 5180 -> r0
+    goto full_contact if r0
+    goto hit1 if enemies[0,-1]
+    goto production
+hit1:
+    attack 0, -1
+    energy -> r7
+    set-l r7, 5180 -> r0
+    goto bite1 if r0
+    goto loop
+bite2:
+    set-ge r7, 5180 -> r0
+    goto full_contact if r0
+    goto hit2 if enemies[1,-1]
+    goto production
+hit2:
+    attack 1, -1
+    energy -> r7
+    set-l r7, 5180 -> r0
+    goto bite2 if r0
+    goto loop
+bite3:
+    set-ge r7, 5180 -> r0
+    goto full_contact if r0
+    goto hit3 if enemies[-1,0]
+    goto production
+hit3:
+    attack -1, 0
+    energy -> r7
+    set-l r7, 5180 -> r0
+    goto bite3 if r0
+    goto loop
+bite4:
+    set-ge r7, 5180 -> r0
+    goto full_contact if r0
+    goto hit4 if enemies[1,0]
+    goto production
+hit4:
+    attack 1, 0
+    energy -> r7
+    set-l r7, 5180 -> r0
+    goto bite4 if r0
+    goto loop
+bite5:
+    set-ge r7, 5180 -> r0
+    goto full_contact if r0
+    goto hit5 if enemies[-1,1]
+    goto production
+hit5:
+    attack -1, 1
+    energy -> r7
+    set-l r7, 5180 -> r0
+    goto bite5 if r0
+    goto loop
+bite6:
+    set-ge r7, 5180 -> r0
+    goto full_contact if r0
+    goto hit6 if enemies[0,1]
+    goto production
+hit6:
+    attack 0, 1
+    energy -> r7
+    set-l r7, 5180 -> r0
+    goto bite6 if r0
+    goto loop
+bite7:
+    set-ge r7, 5180 -> r0
+    goto full_contact if r0
+    goto hit7 if enemies[1,1]
+    goto production
+hit7:
+    attack 1, 1
+    energy -> r7
+    set-l r7, 5180 -> r0
+    goto bite7 if r0
+    goto loop
+full_contact:
+    goto production
+
+; Allocate capital; unsuccessful attempts back off, not repeated every cycle.
+production:
+    energy -> r7
+    goto feed if [2]
+    set-ge r7, 3600 -> r0
+    goto choose0 if r0
+    goto feed
+choose0:
+    mov 0 -> [6]
+    goto birth
+birth:
+    rand 8 -> r1
+    mov 8 -> r2
+birth_scan:
+    set-ge r1, 4 -> r0
+    add r1, r0 -> r0
+    mod r0, 3 -> r3
+    div r0, 3 -> r4
+    floor r4 -> r4
+    sub r3, 1 -> r3
+    sub r4, 1 -> r4
+    goto birth_next if tags[r3,r4]
+    energy -> [5]
+    goto birth0
+birth0:
+    set-g food[r3,r4], 80 -> r0
+    goto birth_next if r0
+    spawn vault, r3, r4
+    goto birth_result
+birth_result:
+    energy -> r7
+    sub [5], r7 -> r0
+    set-g r0, 75 -> r0
+    goto born if r0
+    mov BACKOFF -> [2]
+    goto feed
+born:
+    set-e [6], 0 -> r0
+    add [3], r0 -> [3]
+    set-e [6], 1 -> r0
+    add [13], r0 -> [13]
+    set-e [6], 2 -> r0
+    add [14], r0 -> [14]
+    goto loop
+birth_next:
+    add r1, 1 -> r1
+    mod r1, 8 -> r1
+    sub r2, 1 -> r2
+    goto birth_scan if r2
+    mov BACKOFF -> [2]
+    goto feed
+
+; Harvest gains before movement; never harvest when there is insufficient room.
+feed:
+    energy -> r7
+    set-l r7, 5275 -> r0
+    goto fed if r0
+    goto navigate
+fed:
+    set-ge food[0,0], MIN_FOOD -> r0
+    goto eat if r0
+    goto nearby
+eat:
+    harvest
+    mov 0 -> [4]
+    goto loop
+nearby:
+    mov MIN_FOOD -> r2
+    mov 0 -> r3
+    mov 0 -> r4
+    goto bestnext0 if tags[-1,-1]
+    set-g food[-1,-1], r2 -> r0
+    goto best0 if r0
+    goto bestnext0
+best0:
+    mov food[-1,-1] -> r2
+    mov -1 -> r3
+    mov -1 -> r4
+bestnext0:
+    goto bestnext1 if tags[0,-1]
+    set-g food[0,-1], r2 -> r0
+    goto best1 if r0
+    goto bestnext1
+best1:
+    mov food[0,-1] -> r2
+    mov 0 -> r3
+    mov -1 -> r4
+bestnext1:
+    goto bestnext2 if tags[1,-1]
+    set-g food[1,-1], r2 -> r0
+    goto best2 if r0
+    goto bestnext2
+best2:
+    mov food[1,-1] -> r2
+    mov 1 -> r3
+    mov -1 -> r4
+bestnext2:
+    goto bestnext3 if tags[-1,0]
+    set-g food[-1,0], r2 -> r0
+    goto best3 if r0
+    goto bestnext3
+best3:
+    mov food[-1,0] -> r2
+    mov -1 -> r3
+    mov 0 -> r4
+bestnext3:
+    goto bestnext4 if tags[1,0]
+    set-g food[1,0], r2 -> r0
+    goto best4 if r0
+    goto bestnext4
+best4:
+    mov food[1,0] -> r2
+    mov 1 -> r3
+    mov 0 -> r4
+bestnext4:
+    goto bestnext5 if tags[-1,1]
+    set-g food[-1,1], r2 -> r0
+    goto best5 if r0
+    goto bestnext5
+best5:
+    mov food[-1,1] -> r2
+    mov -1 -> r3
+    mov 1 -> r4
+bestnext5:
+    goto bestnext6 if tags[0,1]
+    set-g food[0,1], r2 -> r0
+    goto best6 if r0
+    goto bestnext6
+best6:
+    mov food[0,1] -> r2
+    mov 0 -> r3
+    mov 1 -> r4
+bestnext6:
+    goto bestnext7 if tags[1,1]
+    set-g food[1,1], r2 -> r0
+    goto best7 if r0
+    goto bestnext7
+best7:
+    mov food[1,1] -> r2
+    mov 1 -> r3
+    mov 1 -> r4
+bestnext7:
+    set-g r2, MIN_FOOD -> r0
+    goto step if r0
+    set-ge food[0,-2], MIN_FOOD -> r0
+    goto farfood0 if r0
+next_far0:
+    set-ge food[2,0], MIN_FOOD -> r0
+    goto farfood1 if r0
+next_far1:
+    set-ge food[0,2], MIN_FOOD -> r0
+    goto farfood2 if r0
+next_far2:
+    set-ge food[-2,0], MIN_FOOD -> r0
+    goto farfood3 if r0
+next_far3:
+    set-ge food[-2,-2], MIN_FOOD -> r0
+    goto farfood4 if r0
+next_far4:
+    set-ge food[2,-2], MIN_FOOD -> r0
+    goto farfood5 if r0
+next_far5:
+    set-ge food[2,2], MIN_FOOD -> r0
+    goto farfood6 if r0
+next_far6:
+    set-ge food[-2,2], MIN_FOOD -> r0
+    goto farfood7 if r0
+next_far7:
+    goto navigate
+farfood0:
+    goto next_far0 if tags[0,-1]
+    goto next_far0 if obstacles[0,-2]
+    mov 0 -> r3
+    mov -1 -> r4
+    goto step
+farfood1:
+    goto next_far1 if tags[1,0]
+    goto next_far1 if obstacles[2,0]
+    mov 1 -> r3
+    mov 0 -> r4
+    goto step
+farfood2:
+    goto next_far2 if tags[0,1]
+    goto next_far2 if obstacles[0,2]
+    mov 0 -> r3
+    mov 1 -> r4
+    goto step
+farfood3:
+    goto next_far3 if tags[-1,0]
+    goto next_far3 if obstacles[-2,0]
+    mov -1 -> r3
+    mov 0 -> r4
+    goto step
+farfood4:
+    goto next_far4 if tags[-1,-1]
+    goto next_far4 if obstacles[-2,-2]
+    mov -1 -> r3
+    mov -1 -> r4
+    goto step
+farfood5:
+    goto next_far5 if tags[1,-1]
+    goto next_far5 if obstacles[2,-2]
+    mov 1 -> r3
+    mov -1 -> r4
+    goto step
+farfood6:
+    goto next_far6 if tags[1,1]
+    goto next_far6 if obstacles[2,2]
+    mov 1 -> r3
+    mov 1 -> r4
+    goto step
+farfood7:
+    goto next_far7 if tags[-1,1]
+    goto next_far7 if obstacles[-2,2]
+    mov -1 -> r3
+    mov 1 -> r4
+    goto step
+rest:
+    goto loop
+
+; Persistent headings, bounded search, and legal adjacent movements.
+navigate:
+    energy -> r7
+    set-l r7, 530 -> r0
+    goto rest if r0
+choose_dir:
+    rand 12 -> r0
+    set-e r0, 0 -> r0
+    goto random_dir if r0
+    mov [0] -> r3
+    mov [1] -> r4
+    goto random_dir if tags[r3,r4]
+    goto step
+random_dir:
+    rand 8 -> r1
+    mov 8 -> r2
+walk_scan:
+    set-ge r1, 4 -> r0
+    add r1, r0 -> r0
+    mod r0, 3 -> r3
+    div r0, 3 -> r4
+    floor r4 -> r4
+    sub r3, 1 -> r3
+    sub r4, 1 -> r4
+    goto walk_next if tags[r3,r4]
+    goto step
+walk_next:
+    add r1, 1 -> r1
+    mod r1, 8 -> r1
+    sub r2, 1 -> r2
+    goto walk_scan if r2
+    goto rest
+step:
+    goto loop if tags[r3,r4]
+    move r3, r4
+    mov r3 -> [0]
+    mov r4 -> [1]
+    add [4], 1 -> [4]
+    goto loop

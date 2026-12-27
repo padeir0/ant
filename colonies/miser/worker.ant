@@ -1,0 +1,158 @@
+; MIT License — Copyright 2025 Artur Iure Vianna Fernandes
+.class worker
+.size 6200
+.radius 1
+.memory 4
+
+loop:
+    energy -> r7
+    set-g [2], 0 -> r0
+    sub [2], r0 -> [2]
+    enemy-count -> r0
+    goto contact if r0
+    goto economy
+contact:
+    set-ge r7, 6100 -> r0
+    goto economy if r0
+    goto strike0 if enemies[-1,-1]
+    goto strike1 if enemies[0,-1]
+    goto strike2 if enemies[1,-1]
+    goto strike3 if enemies[-1,0]
+    goto strike4 if enemies[1,0]
+    goto strike5 if enemies[-1,1]
+    goto strike6 if enemies[0,1]
+    goto strike7 if enemies[1,1]
+    goto economy
+strike0:
+    attack -1, -1
+    goto loop
+strike1:
+    attack 0, -1
+    goto loop
+strike2:
+    attack 1, -1
+    goto loop
+strike3:
+    attack -1, 0
+    goto loop
+strike4:
+    attack 1, 0
+    goto loop
+strike5:
+    attack -1, 1
+    goto loop
+strike6:
+    attack 0, 1
+    goto loop
+strike7:
+    attack 1, 1
+    goto loop
+economy:
+    goto feed if [2]
+    total-energy -> r0
+    set-l r0, PRODUCTIVE -> r0
+    goto feed if r0
+    set-l r7, 4350 -> r0
+    goto feed if r0
+    mov 0 -> r6
+    goto birth
+birth:
+    rand 8 -> r1
+    mov 8 -> r2
+birth_scan:
+    set-ge r1, 4 -> r0
+    add r1, r0 -> r0
+    mod r0, 3 -> r3
+    div r0, 3 -> r4
+    floor r4 -> r4
+    sub r3, 1 -> r3
+    sub r4, 1 -> r4
+    goto birth_next if tags[r3,r4]
+    set-g food[r3,r4], 60 -> r0
+    goto birth_next if r0
+    spawn vault, r3, r4
+    mov BACKOFF -> [2]
+    goto loop
+birth_next:
+    add r1, 1 -> r1
+    mod r1, 8 -> r1
+    sub r2, 1 -> r2
+    goto birth_scan if r2
+    mov BACKOFF -> [2]
+feed:
+    set-ge r7, 6180 -> r0
+    goto loop if r0
+    set-ge food[0,0], MIN_FOOD -> r0
+    goto eat if r0
+    set-ge food[-1,-1], MIN_FOOD -> r0
+    goto food0 if r0
+next0:
+    set-ge food[0,-1], MIN_FOOD -> r0
+    goto food1 if r0
+next1:
+    set-ge food[1,-1], MIN_FOOD -> r0
+    goto food2 if r0
+next2:
+    set-ge food[-1,0], MIN_FOOD -> r0
+    goto food3 if r0
+next3:
+    set-ge food[1,0], MIN_FOOD -> r0
+    goto food4 if r0
+next4:
+    set-ge food[-1,1], MIN_FOOD -> r0
+    goto food5 if r0
+next5:
+    set-ge food[0,1], MIN_FOOD -> r0
+    goto food6 if r0
+next6:
+    set-ge food[1,1], MIN_FOOD -> r0
+    goto food7 if r0
+next7:
+    set-ge [0], SEARCH_BUDGET -> r0
+    goto loop if r0
+    set-l r7, 400 -> r0
+    goto loop if r0
+    rand 3 -> r3
+    sub r3, 1 -> r3
+    rand 3 -> r4
+    sub r4, 1 -> r4
+    goto loop if tags[r3,r4]
+    add [0], 1 -> [0]
+    move r3, r4
+    goto loop
+eat:
+    harvest
+    mov 0 -> [0]
+    goto loop
+food0:
+    goto next0 if tags[-1,-1]
+    move -1, -1
+    goto loop
+food1:
+    goto next1 if tags[0,-1]
+    move 0, -1
+    goto loop
+food2:
+    goto next2 if tags[1,-1]
+    move 1, -1
+    goto loop
+food3:
+    goto next3 if tags[-1,0]
+    move -1, 0
+    goto loop
+food4:
+    goto next4 if tags[1,0]
+    move 1, 0
+    goto loop
+food5:
+    goto next5 if tags[-1,1]
+    move -1, 1
+    goto loop
+food6:
+    goto next6 if tags[0,1]
+    move 0, 1
+    goto loop
+food7:
+    goto next7 if tags[1,1]
+    move 1, 1
+    goto loop

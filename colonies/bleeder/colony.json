@@ -1,0 +1,10 @@
+{
+  "id": "bleeder",
+  "name": "Bleeder",
+  "queen": "queen",
+  "files": [
+    "queen.ant",
+    "fighter.ant",
+    "vault.ant"
+  ]
+}

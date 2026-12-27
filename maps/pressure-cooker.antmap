@@ -1,0 +1,25 @@
+antmap 1
+name: pressure-cooker
+cycles: 32000
+food a 180
+food b 950
+food c 2200
+food d 5000
+food e 60
+map:
+################
+#..............#
+#..............#
+#..............#
+#...dddddddd...#
+#...dddddddd...#
+#...dddddddd...#
+#.0.dddddddd...#
+#...dddddddd.1.#
+#...dddddddd...#
+#...dddddddd...#
+#...dddddddd...#
+#..............#
+#..............#
+#..............#
+################

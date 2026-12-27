@@ -1,0 +1,10 @@
+{
+  "id": "plague",
+  "name": "Plague",
+  "queen": "queen",
+  "files": [
+    "queen.ant",
+    "brood.ant",
+    "buffer.ant"
+  ]
+}

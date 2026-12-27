@@ -1,0 +1,10 @@
+{
+  "id": "pulse",
+  "name": "Pulse",
+  "queen": "queen",
+  "files": [
+    "queen.ant",
+    "worker.ant",
+    "vault.ant"
+  ]
+}

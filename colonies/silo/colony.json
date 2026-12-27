@@ -1,0 +1,11 @@
+{
+  "id": "silo",
+  "name": "Silo",
+  "queen": "queen",
+  "files": [
+    "queen.ant",
+    "printer.ant",
+    "greatvault.ant",
+    "vault.ant"
+  ]
+}

@@ -1,0 +1,18 @@
+; MIT License — Copyright 2025 Artur Iure Vianna Fernandes
+.class buffer
+.size 850
+.radius 0
+.memory 0
+
+loop:
+    energy -> r0
+    set-l r0, 820 -> r1
+    goto refill if r1
+    goto loop
+refill:
+    set-ge food[0,0], MIN_FOOD -> r0
+    goto eat if r0
+    goto loop
+eat:
+    harvest
+    goto loop

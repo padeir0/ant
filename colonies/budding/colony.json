@@ -1,0 +1,11 @@
+{
+  "id": "budding",
+  "name": "Budding",
+  "queen": "queen",
+  "files": [
+    "queen.ant",
+    "daughter.ant",
+    "worker.ant",
+    "vault.ant"
+  ]
+}
