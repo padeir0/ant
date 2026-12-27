@@ -7,13 +7,13 @@
     mov 0 -> r5
     mov 15798 -> r4
 loop:
-    energy -> r0
-    set-l r0, r4 -> r1
-    set-g food[0, 0], r5 -> r2
-    mul r1, r2 -> r1
+    mov energy -> r0
+    set r1 if r0 < r4
+    set r2 if food[0, 0] > r5
+    and r1, r2 -> r1
     goto eat if r1
     rand r6 -> r3
-    set-e r3, r5 -> r1
+    set r1 if r3 == r5
     mod r3, 3 -> [0]
     sub [0], 1 -> [0]
     div r3, 3 -> [1]

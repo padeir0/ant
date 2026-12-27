@@ -176,7 +176,107 @@ static void g_test_snapshot(void) {
   r=(AntReader){data.data,data.size-1,0,0}; assert(!antSnap_readState(&r,&h,&snap));
   antJson_free(&data);antSnap_freeHeader(&h);antEngine_free(s);antAsm_free(&a);
 }
+static void g_test_isa21(void) {
+  Config cfg; antConfig_init(&cfg,antConfig_MAP_RICH_CAVE,NULL);
+  cfg.costs[antConfig_OP_ATTACK]=19; cfg.costs[antConfig_OP_MOVE]=12;
+  g_test_reject(&cfg,"energy -> r0"); g_test_reject(&cfg,"position -> r0,r1");
+  g_test_reject(&cfg,"set-g 1,0 -> r0"); g_test_reject(&cfg,"mov 1 -> energy");
+  g_test_reject(&cfg,"set pos-x if 1"); g_test_reject(&cfg,"rand-dir -> r0,pos-y");
+  g_test_reject(&cfg,".const energy 5\nmov 1 -> r0");
+  g_test_reject(&cfg,".tune pos-x 1 0 2 1\nmov 1 -> r0");
+  g_test_reject(&cfg,".const FEE_MOVE 1\nmov 1 -> r0");
+  g_test_reject(&cfg,"mov SPAWN_COST(missing) -> r0");
+  g_test_reject(&cfg,"mov FEE_MARK(0) -> r0");
+  g_test_reject(&cfg,"set r0 if 2 = 2");
+  g_test_reject(&cfg,"find enemies within 1 -> r0,r1");
+  g_test_reject(&cfg,"find enemies within 0 -> r0,r0");
+  g_test_reject(&cfg,"argmax food where missing within 0 -> r0,r1,r2");
+  Colony a=g_test_colony(&cfg,".class queen\n.size 100\n.memory 2\n.radius 3\n"
+    "mov energy -> r0\nmov pos-x -> r1\nmov pos-y -> r2\n"
+    "set r3 if energy == CAPACITY\nset r3 if energy < CAPACITY\n"
+    "and -1, 2 -> r4\nor 0, -1 -> r5\nand 0, 3 -> r6\nor 0, 0 -> r7\n"
+    "goto next if pos-x == 0\nmov 999 -> r1\nnext: argmax food where tags == GROUND within 3 -> r0,r1,r2\n"
+    "argmin food where tags == GROUND within 3 -> r0,r1,r2\n"
+    "find enemies within 3 -> r0,r1\nfind tags == OUTSIDE -> r0,r1\n"
+    "argmax marks within 0 -> r0,r1,r2\n"
+    "mov 4 -> r4\nargmax food within r4 -> r0,r1,r2\n"
+    "mov 0 -> r4\nfind friends -> [0],[r4]\n"
+    "rand-dir -> r0,r1\nmove 1,0\nmov pos-x -> r0\nmov pos-y -> r1\n"
+    "mov FEE_ATTACK -> r2\nmov FEE_MOVE -> r3\nmov FEE_MARK(25) -> r4\n"
+    "loop: goto loop\n");
+  Colony b=g_test_colony(&cfg,".class queen\n.size 100\n.memory 0\nloop: goto loop\n");
+  Sim *s=g_test_game(&cfg,&a,&b); Ant *q=s->ants[0];
+  int n=0; while(n++<4) antEngine_tick(s);
+  assert(q->reg[0]==100 && q->reg[1]==0 && q->reg[2]==0 && q->reg[3]==1);
+  antEngine_tick(s); assert(q->reg[3]==0);
+  n=0; while(n++<4) antEngine_tick(s);
+  assert(q->reg[4]==1 && q->reg[5]==1 && q->reg[6]==0 && q->reg[7]==0);
+  antEngine_tick(s); antEngine_tick(s);
+  assert(q->reg[0]==1 && q->reg[1]==0 && q->reg[2]==30);
+  antEngine_tick(s); assert(q->reg[0]==2 && q->reg[1]==0 && q->reg[2]==0);
+  antEngine_tick(s); assert(q->reg[0]==3 && q->reg[1]==2);
+  antEngine_tick(s); assert(q->reg[0]==0 && q->reg[1]==0);
+  antEngine_tick(s); assert(q->reg[2]==antConfig_EMPTY);
+  antEngine_tick(s); antEngine_tick(s); assert(s->faults==1 && q->reg[2]==antConfig_EMPTY);
+  antEngine_tick(s); antEngine_tick(s); assert(s->faults==2);
+  antEngine_tick(s); assert(fabs(q->reg[0])<=1 && fabs(q->reg[1])<=1 && (q->reg[0] || q->reg[1]));
+  n=0; while(n++<6) antEngine_tick(s);
+  assert(q->reg[0]==1 && q->reg[1]==0 && q->reg[2]==19 && q->reg[3]==2 && q->reg[4]==2);
+  antEngine_free(s); antAsm_free(&a); antAsm_free(&b);
+}
+static void g_test_spawnResult(void) {
+  Config cfg; antConfig_init(&cfg,antConfig_MAP_RICH_CAVE,NULL);
+  char error[512]; Colony a,b;
+  SourceFile files[]={{"queen.ant",".class queen\n.size 300\n.memory 2\n.radius 1\n"
+    "mov SPAWN_COST(worker) -> r7\nspawn worker, 1,0 -> [0]\n"
+    "spawn worker, 1,0 -> r1\nspawn worker, 0,1 -> [1]\n"
+    "mov 9 -> r2\nspawn worker, 1,1 -> [r2]\nloop: goto loop\n"},
+    {"worker.ant",".class worker\n.size 20\n.memory 0\nloop: goto loop\n"}};
+  assert(antAsm_compile(stdAlloc_new(),&cfg,"x","x","queen",files,2,error,sizeof error,&a)==status_OK);
+  assert(a.classes[0].code[0].a[0].value==antAsm_spawnCost(&a.classes[1],&cfg));
+  SourceFile other[]={{"queen.ant",".class queen\n.size 350\n.memory 0\n.radius 1\n"
+    "mov 0 -> r0\nspawn worker, -1,0 -> r0\nloop: goto loop\n"},files[1]};
+  assert(antAsm_compile(stdAlloc_new(),&cfg,"y","y","queen",other,2,error,sizeof error,&b)==status_OK);
+  World w; AntMapInfo info;
+  assert(antMap_parse(stdAlloc_new(),"antmap 1\nmap:\n0.1\n...\n",error,sizeof error,&info,&w)==status_OK);
+  Sim *s=antEngine_new(stdAlloc_new(),&a,&b,&cfg,w,"spawn-status",error,sizeof error);
+  assert(s); Ant *q=s->ants[0],*r=s->ants[1];
+  antEngine_tick(s);antEngine_tick(s);
+  assert(q->mem[0]==1 && r->reg[0]==0 && s->live==3);
+  antEngine_tick(s);assert(q->reg[1]==0 && s->live==3);
+  antEngine_tick(s);assert(q->mem[1]==1 && s->live==4);
+  antEngine_tick(s);antEngine_tick(s);assert(s->faults==1 && s->live==4);
+  antEngine_free(s); antAsm_free(&a); antAsm_free(&b);
+}
+
+static void g_test_spawnFailure(void) {
+  Config cfg; antConfig_init(&cfg,antConfig_MAP_RICH_CAVE,NULL);
+  char error[512]; Colony a,b;
+  SourceFile files[]={{"queen.ant",".class queen\n.size 100\n.memory 1\n.radius 1\n"
+    "mov 9 -> r0\nspawn worker, 1,0 -> r0\nloop: goto loop\n"},
+    {"worker.ant",".class worker\n.size 200\n.memory 0\nloop: goto loop\n"}};
+  assert(antAsm_compile(stdAlloc_new(),&cfg,"x","x","queen",files,2,error,sizeof error,&a)==status_OK);
+  b=g_test_colony(&cfg,".class queen\n.size 100\n.memory 0\nloop: goto loop\n");
+  Sim *s=g_test_game(&cfg,&a,&b); Ant *q=s->ants[0];
+  antEngine_tick(s); antEngine_tick(s); assert(q->reg[0]==0 && s->live==2 && q->energy==50);
+  antEngine_free(s); antAsm_free(&a);
+  files[0].source=".class queen\n.size 40\n.memory 0\n.radius 1\n"
+    "mov 9 -> r0\nspawn worker, 1,0 -> r0\nloop: goto loop\n";
+  assert(antAsm_compile(stdAlloc_new(),&cfg,"x","x","queen",files,2,error,sizeof error,&a)==status_OK);
+  s=g_test_game(&cfg,&a,&b);q=s->ants[0];
+  antEngine_tick(s);antEngine_tick(s);assert(q->reg[0]==9 && q->energy==0 && q->ip==0 && s->live==2);
+  antEngine_free(s);antAsm_free(&a);
+  a=g_test_colony(&cfg,".class queen\n.size 100\n.memory 1\n"
+    "mov 9 -> r0\nmov 2 -> r1\nand 0,[r1] -> r0\nor 1,[r1] -> r0\n"
+    "if: goto if\n");
+  s=g_test_game(&cfg,&a,&b);q=s->ants[0];
+  antEngine_tick(s);antEngine_tick(s);antEngine_tick(s);antEngine_tick(s);
+  assert(q->reg[0]==9 && s->faults==2);
+  antEngine_free(s);antAsm_free(&a);antAsm_free(&b);
+}
+
 int main(void) {
+  g_test_isa21(); g_test_spawnResult(); g_test_spawnFailure();
   g_test_language();g_test_radius();g_test_messages();g_test_actions();g_test_budget();g_test_tunables();g_test_engine();g_test_snapshot();
   assert(antCampaign_unlocked(0,1)&&!antCampaign_unlocked(0,2));
   puts("core tests passed");return 0;

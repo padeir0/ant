@@ -25,13 +25,30 @@ node tools/inspect.js standings results.json
 ./ant campaign submit 1 examples/starter
 ```
 
-Use `--seat 1` to reverse a match, `--cycles N` for a cap, `--set costs.move=5` for rules. `--maps` accepts CSV names `rich-cave,desert,maze` or fixed files. `--csv FILE` produces a row per match; `--json -` produces only JSON. `ant help` lists flags. Campaign grids, seeds and opponent order are original; colonies are migrated to Ant 2.0. Historical balance results are not comparable. The default tournament samples a balanced set of opponents from the roster (four per colony by default); Grazer is campaign-only. Use **ant exaustive-tournament** for the original complete round robin, or **ant tournament --focus ID** with an explicit panel for challenger evaluation. See [competition.md](competition.md) for development, budgets and holdout procedures.
+Use `--seat 1` to reverse a match, `--cycles N` for a cap, `--set costs.move=5` for rules. `--maps` accepts CSV names `rich-cave,desert,maze` or fixed files. `--csv FILE` produces a row per match; `--json -` produces only JSON. `ant help` lists flags. Campaign grids, seeds and opponent order are original; colonies are migrated to Ant 2.1. Historical balance results are not comparable. The default tournament samples a balanced set of opponents from the roster (four per colony by default); Grazer is campaign-only. Use **ant exaustive-tournament** for the original complete round robin, or **ant tournament --focus ID** with an explicit panel for challenger evaluation. See [competition.md](competition.md) for development, budgets and holdout procedures.
 
-## Ant 2.0: live sensing
+## Ant 2.1: live sensing and concise assembly
 
 `.radius 0` (default) is blind except for the ant's own tile. Radius R permits current-cycle reads of arrays such as `food[dx,dy]` across a square of side 2R+1; all summary instructions cover that square. Physical actions still use adjacent offsets, e.g. `move 1, -1`. The movement-event queue and directional codes are removed. Broadcasts are received within the receiver's radius. Construction costs include 100·R³, and starting classes must fit the 16,000 budget without the spawn attempt fee.
 
-Version 1 assembly, rule overrides and snapshots are not compatible. Browser colonies use a new versioned storage key; old source remains in browser storage. Campaign progress and maps are retained. Map files are unchanged. The old stage-26 parity benchmark must be run on the Ant 1.x engine.
+Ant 1.x and 2.0 assembly and opcode-specific rule overrides require migration; snapshots use ANTSNAP3 (older formats are rejected). Browser colonies use a new versioned storage key; old source remains in browser storage. Campaign progress and maps are retained. Map files are unchanged. The old stage-26 parity benchmark must be run on the Ant 1.x engine.
+
+The read-only registers `energy`, `pos-x`, `pos-y` replace the old state
+instructions. `set d if CONDITION` replaces the six comparison opcodes;
+`goto` accepts the same comparisons, and `and`/`or` produce booleans.
+Spatial queries and random headings are native single-cycle operations:
+
+```asm
+argmax food where tags == GROUND within 1 -> r0, r1, r2
+goto wander if r2 <= 0
+move r0, r1
+; spawn worker, r0, r1 -> r2      ; actual commit result, 0 or 1
+```
+
+Use `find` for first matches, `argmin` for minima, `rand-dir` for a
+uniform adjacent direction, and built-in constants such as `CAPACITY`,
+`SPAWN_COST(worker)` and `FEE_MOVE`. See [spec.md](spec.md) for the complete
+syntax and [modifications.md](modifications.md) for the design and migration.
 
 ## Tune parameters
 
@@ -39,7 +56,7 @@ Declare a shared, compile-time parameter in any class file:
 
 ```asm
 .tune REFUEL 900 700 1100 100 ; name initial minimum maximum step
-set-l r0, REFUEL -> r1
+set r1 if r0 < REFUEL
 ```
 
 ```sh
@@ -81,7 +98,7 @@ Recording options: `--every N`, `--cycles-range A:B`, `--sections state,queues,d
 | src/alloc/ | Linear and pool allocators; MIT license |
 | cmd/ | native file I/O, matches, tournaments, queries, server, Wasm bridge |
 | web/ | UI and map editing, no simulation |
-| maps/, colonies/ | nine current colonies, campaign grids and opponent |
+| maps/, colonies/ | 31 current colonies, campaign grids and opponent |
 | tests/, bench/ | portable tests and external stage-26 comparison |
 | spec.md, history.md, tips.md | rules and condensed historical knowledge |
 

@@ -1,7 +1,7 @@
 #ifndef ANT_ANTSNAP_H
 #define ANT_ANTSNAP_H
 #include "antReport.h"
-#define antSnap_MAGIC "ANTSNAP2"
+#define antSnap_MAGIC "ANTSNAP3"
 #define antSnap_STATE 1u
 #define antSnap_QUEUES 2u
 #define antSnap_DEBUG 4u

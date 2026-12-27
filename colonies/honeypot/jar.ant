@@ -7,24 +7,15 @@
 .radius 1
 idle:
     enemy-count -> r0
-    set-e r0, 0 -> r0
-    goto idle if r0
-    set-e tags[-1, -1], ENEMY -> r0
-    goto hit0 if r0
-    set-e tags[0, -1], ENEMY -> r0
-    goto hit1 if r0
-    set-e tags[1, -1], ENEMY -> r0
-    goto hit2 if r0
-    set-e tags[-1, 0], ENEMY -> r0
-    goto hit3 if r0
-    set-e tags[1, 0], ENEMY -> r0
-    goto hit4 if r0
-    set-e tags[-1, 1], ENEMY -> r0
-    goto hit5 if r0
-    set-e tags[0, 1], ENEMY -> r0
-    goto hit6 if r0
-    set-e tags[1, 1], ENEMY -> r0
-    goto hit7 if r0
+    goto idle if r0 == 0
+    goto hit0 if tags[-1, -1] == ENEMY
+    goto hit1 if tags[0, -1] == ENEMY
+    goto hit2 if tags[1, -1] == ENEMY
+    goto hit3 if tags[-1, 0] == ENEMY
+    goto hit4 if tags[1, 0] == ENEMY
+    goto hit5 if tags[-1, 1] == ENEMY
+    goto hit6 if tags[0, 1] == ENEMY
+    goto hit7 if tags[1, 1] == ENEMY
     goto idle
 hit0:
     attack -1, -1

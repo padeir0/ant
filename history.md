@@ -49,3 +49,13 @@ Format: stage: change. Later stages override earlier rules.
 ## Ant 2.0
 
 - Removed movement event sensing; live square sensing with class radius (including blind ants). Offset-pair assembly and receiver-radius broadcasts. Starting-class construction budget 16,000, excluding the spawn fee.
+
+## Ant 2.1
+
+- One-cycle spatial queries, random directions, live read-only state registers,
+  unified comparison syntax and boolean operations; true committed spawn
+  results and rule-aware economic constants.
+- Migrated the 31-colony roster, campaign opponent, examples and browser
+  reference. No subroutines/imports; snapshot format 3, engine 2.1.0.
+- See the ISA comparison report for controlled before/after measurements;
+  historical rankings are not transferable to revised strategies.

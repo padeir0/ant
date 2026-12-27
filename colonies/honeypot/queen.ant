@@ -19,94 +19,28 @@ loop:
     enemy-count -> r0
     goto fight if r0
 calm:
-    energy -> r1
+    mov energy -> r1
     goto wait if [2]
     goto hatch if r7
-    add RESERVE, 4250 -> r3
-    set-ge r1, r3 -> r0
-    goto print if r0
+    add RESERVE, SPAWN_COST(jar) -> r3
+    goto print if r1 >= r3
     goto feed
 wait:
     sub [2], 1 -> [2]
 ; harvest under own feet, otherwise walk
 feed:
-    set-l food[0, 0], MINFOOD -> r0
-    goto walk if r0
-    set-g r1, 15160 -> r0
-    goto walk if r0
+    goto walk if food[0, 0] < MINFOOD
+    goto walk if r1 > 15160
     harvest
     goto loop
 ; hatch a printer on the poorest free neighbour (never bury good food)
 hatch:
-    add RESERVE, 6400 -> r3
-    set-l r1, r3 -> r0
-    goto feed if r0
-    mov 1000000 -> r2
-    mov 0 -> r4
-    mov 0 -> r5
-    goto h0 if tags[-1, -1]
-    set-ge food[-1, -1], r2 -> r0
-    goto h0 if r0
-    mov food[-1, -1] -> r2
-    mov -1 -> r4
-    mov -1 -> r5
-h0:
-    goto h1 if tags[0, -1]
-    set-ge food[0, -1], r2 -> r0
-    goto h1 if r0
-    mov food[0, -1] -> r2
-    mov 0 -> r4
-    mov -1 -> r5
-h1:
-    goto h2 if tags[1, -1]
-    set-ge food[1, -1], r2 -> r0
-    goto h2 if r0
-    mov food[1, -1] -> r2
-    mov 1 -> r4
-    mov -1 -> r5
-h2:
-    goto h3 if tags[-1, 0]
-    set-ge food[-1, 0], r2 -> r0
-    goto h3 if r0
-    mov food[-1, 0] -> r2
-    mov -1 -> r4
-    mov 0 -> r5
-h3:
-    goto h4 if tags[1, 0]
-    set-ge food[1, 0], r2 -> r0
-    goto h4 if r0
-    mov food[1, 0] -> r2
-    mov 1 -> r4
-    mov 0 -> r5
-h4:
-    goto h5 if tags[-1, 1]
-    set-ge food[-1, 1], r2 -> r0
-    goto h5 if r0
-    mov food[-1, 1] -> r2
-    mov -1 -> r4
-    mov 1 -> r5
-h5:
-    goto h6 if tags[0, 1]
-    set-ge food[0, 1], r2 -> r0
-    goto h6 if r0
-    mov food[0, 1] -> r2
-    mov 0 -> r4
-    mov 1 -> r5
-h6:
-    goto h7 if tags[1, 1]
-    set-ge food[1, 1], r2 -> r0
-    goto h7 if r0
-    mov food[1, 1] -> r2
-    mov 1 -> r4
-    mov 1 -> r5
-h7:
-    set-e r2, 1000000 -> r0
-    goto turn if r0
-    spawn printer, r4, r5
-    energy -> r0
-    sub r1, r0 -> r0
-    set-l r0, 6000 -> r0
-    goto failed if r0
+    add RESERVE, SPAWN_COST(printer) -> r3
+    goto feed if r1 < r3
+    argmin food where tags == GROUND within 1 -> r4, r5, r2
+    goto turn if r2 == EMPTY
+    spawn printer, r4, r5 -> r0
+    goto failed if r0 == 0
     sub r7, 1 -> r7
     goto loop
 ; step along the heading, then spawn a jar on the tile just left
@@ -116,12 +50,8 @@ print:
     sub 0, [0] -> r4
     sub 0, [1] -> r5
     goto loop if tags[r4, r5]
-    energy -> r1
-    spawn jar, r4, r5
-    energy -> r0
-    sub r1, r0 -> r0
-    set-l r0, 4000 -> r0
-    goto failed if r0
+    spawn jar, r4, r5 -> r0
+    goto failed if r0 == 0
     rand 6 -> r0
     goto loop if r0
     goto turn
@@ -136,67 +66,8 @@ dodge:
     goto feed
 ; richest neighbour, else keep the heading; friends are never bitten
 walk:
-    mov 8 -> r2
-    mov 0 -> r4
-    mov 0 -> r5
-    goto w0 if tags[-1, -1]
-    set-le food[-1, -1], r2 -> r0
-    goto w0 if r0
-    mov food[-1, -1] -> r2
-    mov -1 -> r4
-    mov -1 -> r5
-w0:
-    goto w1 if tags[0, -1]
-    set-le food[0, -1], r2 -> r0
-    goto w1 if r0
-    mov food[0, -1] -> r2
-    mov 0 -> r4
-    mov -1 -> r5
-w1:
-    goto w2 if tags[1, -1]
-    set-le food[1, -1], r2 -> r0
-    goto w2 if r0
-    mov food[1, -1] -> r2
-    mov 1 -> r4
-    mov -1 -> r5
-w2:
-    goto w3 if tags[-1, 0]
-    set-le food[-1, 0], r2 -> r0
-    goto w3 if r0
-    mov food[-1, 0] -> r2
-    mov -1 -> r4
-    mov 0 -> r5
-w3:
-    goto w4 if tags[1, 0]
-    set-le food[1, 0], r2 -> r0
-    goto w4 if r0
-    mov food[1, 0] -> r2
-    mov 1 -> r4
-    mov 0 -> r5
-w4:
-    goto w5 if tags[-1, 1]
-    set-le food[-1, 1], r2 -> r0
-    goto w5 if r0
-    mov food[-1, 1] -> r2
-    mov -1 -> r4
-    mov 1 -> r5
-w5:
-    goto w6 if tags[0, 1]
-    set-le food[0, 1], r2 -> r0
-    goto w6 if r0
-    mov food[0, 1] -> r2
-    mov 0 -> r4
-    mov 1 -> r5
-w6:
-    goto w7 if tags[1, 1]
-    set-le food[1, 1], r2 -> r0
-    goto w7 if r0
-    mov food[1, 1] -> r2
-    mov 1 -> r4
-    mov 1 -> r5
-w7:
-    set-e r2, 8 -> r0
-    goto wander if r0
+    argmax food where tags == GROUND within 1 -> r4, r5, r2
+    goto wander if r2 <= 8
     move r4, r5
     goto loop
 wander:
@@ -212,25 +83,16 @@ turn:
     goto loop
 ; bite only with real room: a full ant that bites just burns the fee
 fight:
-    energy -> r1
-    set-g r1, 15160 -> r0
-    goto calm if r0
-    set-e tags[-1, -1], ENEMY -> r0
-    goto hit0 if r0
-    set-e tags[0, -1], ENEMY -> r0
-    goto hit1 if r0
-    set-e tags[1, -1], ENEMY -> r0
-    goto hit2 if r0
-    set-e tags[-1, 0], ENEMY -> r0
-    goto hit3 if r0
-    set-e tags[1, 0], ENEMY -> r0
-    goto hit4 if r0
-    set-e tags[-1, 1], ENEMY -> r0
-    goto hit5 if r0
-    set-e tags[0, 1], ENEMY -> r0
-    goto hit6 if r0
-    set-e tags[1, 1], ENEMY -> r0
-    goto hit7 if r0
+    mov energy -> r1
+    goto calm if r1 > 15160
+    goto hit0 if tags[-1, -1] == ENEMY
+    goto hit1 if tags[0, -1] == ENEMY
+    goto hit2 if tags[1, -1] == ENEMY
+    goto hit3 if tags[-1, 0] == ENEMY
+    goto hit4 if tags[1, 0] == ENEMY
+    goto hit5 if tags[-1, 1] == ENEMY
+    goto hit6 if tags[0, 1] == ENEMY
+    goto hit7 if tags[1, 1] == ENEMY
     goto calm
 hit0:
     attack -1, -1

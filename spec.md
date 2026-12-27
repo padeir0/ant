@@ -1,4 +1,4 @@
-# Ant — specification 2.0
+# Ant — specification 2.1
 
 Players program ant colonies in assembly. A shared C engine drives the terminal and browser. The simulation is deterministic and independent of rendering and playback speed.
 
@@ -67,13 +67,9 @@ Rules coefficients and limits are configurable and validated; the starting-class
 .enum SEEK, RETURN   ; 0, 1, ...
 
 start:
-    energy -> [0]
-    set-l [0], LIMIT -> r2
-    goto refuel if r2
-    rand 3 -> r1
-    sub r1, 1 -> r1
-    rand 3 -> r2
-    sub r2, 1 -> r2
+    goto refuel if energy < LIMIT
+    rand-dir -> r1, r2
+    goto start if tags[r1,r2]
     move r1, r2
     goto start
 refuel:
@@ -84,11 +80,42 @@ refuel:
 - One instruction per line; `;` or `#` comments; `label:` may precede an instruction. Falling off the end wraps to the start.
 - Class, label and constant names are case-sensitive; opcodes and registers are not.
 - `.tune NAME INITIAL MIN MAX STEP` declares a colony-wide read-only numeric constant, available in every class regardless of declaration order. Names must be unique and cannot collide with builtins, registers, labels or constants. STEP > 0; INITIAL and MAX lie on the finite grid starting at MIN. At most 128 parameters, 1,000,001 points per grid. Tunables substitute as immediate operands (including array indices and memory addresses), not class metadata. The native tuner searches these grids without changing VM semantics.
-- **Value operand:** literal, constant, `r0`–`r7`, a read-only tile array with two offsets, or `[x]` memory (x = literal, constant or register; no nesting or arithmetic).
+- **Value operand:** literal, constant, `r0`–`r7`, `energy`, `pos-x`, `pos-y`, a read-only tile array with two offsets, or `[x]` memory (x = literal, constant or register; no nesting or arithmetic).
+- **Special registers:** `energy`, `pos-x`, `pos-y` are read-only, case-insensitive live start-of-cycle values (absolute position), valid anywhere a register may be read, including indices. They cost no extra instruction, fee or memory; writes are assembly errors. To retain a sample, copy with `mov`.
 - **Destination:** `r0`–`r7` or `[x]`. Multiple destinations must be distinct.
 - All inputs and addresses are read before any write.
 - Faults: address out of range, non-finite result, invalid offset or operand. Static errors are rejected at assembly.
 - Built-in constants: `EMPTY = -2147483648`, `GROUND 0`, `FRIEND 1`, `ENEMY 2`, `ROCK`/`OBSTACLE 3`, `OUTSIDE 4`, `SAND 5`.
+
+### Built-in economic constants
+
+| Name | Value |
+|---|---|
+| `CAPACITY`, `CAPACITY(CLASS)` | Current or named class maximum energy |
+| `CONSTRUCTION_COST`, `CONSTRUCTION_COST(CLASS)` | Current or named class construction price (without spawn attempt) |
+| `SPAWN_COST(CLASS)` | Named class construction price plus spawn attempt fee |
+| `FEE_MOVE` | Actual size-dependent move fee |
+| `FEE_HARVEST`, `FEE_DEPOSIT`, `FEE_ATTACK`, `FEE_BUILD`, `FEE_SPAWN`, `FEE_SEND`, `FEE_RECV`, `FEE_READ` | Configured fees; spawn is attempt only |
+| `FEE_MARK_BASE`, `FEE_MARK_TTL_RATE` | Mark fee base and per-TTL rate |
+| `FEE_MARK(TTL)` | Base + ceil(TTL × rate), for a valid literal, constant or tunable TTL |
+
+Economic constants are case-sensitive; `FEE_` names, `CAPACITY`,
+`CONSTRUCTION_COST` and `SPAWN_COST` are reserved. They use actual
+rules, including overrides, and final assembled class metadata/instruction
+counts (forward class references permitted). They substitute as immediate
+operands; they cannot affect metadata or instruction counts. Unknown classes
+and invalid compile-time TTL are errors.
+
+### Conditions
+
+A condition is either a VALUE operand (true iff nonzero) or two VALUE
+operands separated by `==`, `!=`, `<`, `<=`, `>`, or `>=`.
+`goto LABEL if CONDITION` branches on truth; `set DESTINATION if CONDITION`
+always writes 1 or 0. `and` and `or` combine two values using the same
+nonzero truthiness, evaluate both operands, and return 1 or 0. No compound
+expressions or short-circuiting. For negation use `set r0 if r0 == 0`.
+All operations use one instruction and one cycle, with configurable fees.
+The old `energy`, `position` and six `set-*` opcodes are removed.
 
 ### Offsets
 
@@ -102,10 +129,13 @@ Coordinates increase rightward (x) and downward (y). Tile arrays and physical ac
 | `add/sub/mul/div/mod a, b -> d` | Arithmetic; float division |
 | `floor/ceil/abs/sqrt/sin/cos a -> d` | Scalar math (radians) |
 | `atan2 y, x -> d` | Angle |
-| `set-g/set-l/set-ge/set-le/set-e/set-ne a, b -> d` | 1 or 0 |
-| `goto LABEL`, `goto LABEL if a` | Unconditional jump; conditional jump when nonzero |
+| `set d if CONDITION` | Write boolean 1 or 0 |
+| `and/or a, b -> d` | Logical conjunction/disjunction; 1 or 0, both inputs evaluated |
+| `goto LABEL`, `goto LABEL if CONDITION` | Unconditional or conditional jump |
 | `rand n -> d` | Seeded integer in [0, n) |
-| `energy -> d`, `position -> x, y` | Own state |
+| `rand-dir -> dx, dy` | Uniform seeded adjacent offset, excluding (0,0); ignores terrain |
+| `argmax/argmin FIELD [where PREDICATE] [within R] -> dx, dy, value` | Spatial extremum |
+| `find PREDICATE [within R] -> dx, dy` | First matching tile |
 | `obstacle-count -> d`, `friend-count -> d`, `enemy-count -> d` | Number within the sensing square, excluding self; outside counts as obstacle |
 | `total-energy -> d`, `total-marks -> d` | Sum of ground energy, count of marked tiles within the sensing square, including here |
 | `strongest-mark -> dx, dy, value`, `weakest-mark -> dx, dy, value` | Longest / shortest remaining TTL within radius. Ties row-major (dy, then dx). No mark: 0, 0, EMPTY |
@@ -121,12 +151,20 @@ Coordinates increase rightward (x) and downward (y). Tile arrays and physical ac
 | `harvest` | Take ground energy under self |
 | `deposit dx, dy, a` | Give `a` (integer ≥ 0) to the ant there; to the ground if empty or (0,0) |
 | `attack dx, dy` | Steal from an adjacent ant, friend or foe; removes a comatose one |
-| `spawn CLASS, dx, dy` | Create a child |
+| `spawn CLASS, dx, dy [-> d]` | Attempt birth; optional flag 1 on actual success, 0 on attempted failure |
 | `build fx, fy, tx, ty` | Move adjacent sand to an empty unblocked adjacent tile; size ≥ 2,200; neither offset is (0,0) |
 | `mark a, ttl` | Write on own tile; visible from the next cycle for `ttl` cycles; `EMPTY` clears |
 | `read -> d` or `read -> d, t` | Own tile's mark and remaining lifetime |
 | `send a` | Broadcast a number (not `EMPTY`) |
 | `recv -> x, y, a` | Pop a message with sender position; empty gives (-1, -1, EMPTY) |
+
+Optional spawn result: input and destination addresses are validated against
+the start-of-cycle state; a valid affordable attempt writes its result at
+action commit, after contest priority is determined. A blocked/occupied/self/
+outside tile, cap or insufficient construction funds yields 0; a created child
+yields 1. Operand faults, unaffordable attempt fees, and removed parents
+produce no result write. Comatose surviving parents retain results.
+Attempt fees and construction pricing remain unchanged.
 
 ## 6. Perception and communication
 
@@ -140,6 +178,26 @@ Coordinates increase rightward (x) and downward (y). Tile arrays and physical ac
 | `friends[i]`, `enemies[i]` | 0 or 1 |
 | `marks[i]` | Mark value, EMPTY if absent |
 | `ttls[i]` | Remaining lifetime or 0 |
+
+**Spatial queries:** `FIELD` is a bare tile array name (one of the seven
+above). A predicate is a field nonzero test or `FIELD COMPARISON VALUE`,
+where VALUE is an ordinary scalar operand evaluated once. Radius R defaults
+to the class radius, must be integral in [0, radius], and may be dynamic.
+Literal violations are assembly errors; computed violations fault. Search
+only in-world tiles, excluding (0,0); include rock, sand and ants unless
+filtered out. Select the first row-major match for `find`; extrema also
+break ties row-major. No result: (0,0) or (0,0,EMPTY) respectively. EMPTY is a
+numeric field value and can be a legitimate selected value (use coordinates
+to distinguish). Queries are observations, not actions; they do not reserve
+tiles, move or guarantee paths. They each take one cycle and default to
+zero fee, like `rand-dir`, `set`, `and` and `or`. `rand-dir` maps
+the existing seeded integer in [0,8) to row-major adjacent offsets.
+
+```asm
+argmax food where tags == GROUND within 1 -> r0, r1, r2
+goto wander if r2 <= 0
+move r0, r1
+```
 
 Marks have no owner. Summaries cover the entire sensing square; counts exclude the observer and totals/mark searches include the center. Each instruction still takes one cycle. Summary instructions and direct array reads have zero base fee. Use `mov` for private memory transfers.
 
@@ -189,6 +247,6 @@ Campaign fixtures preserve all 14 original grids, seeds and solo/duel goals. Sta
 - Native tuner: `--rounds N` (1–64) generates reproducible strings PREFIX-1 through PREFIX-N, with optional `--prefix` (default tune), mutually exclusive with `--seeds`. Each evaluation uses the same seeds and both seats on duels; coordinate ascent is unchanged.
 - `ant serve` uses a single in-memory session, localhost 127.0.0.1 only. Host/Origin checks; saves under colonies/ and maps/ using confined directory handles.
 - Emscripten compiles the same headers into embedded Wasm. The root index uses relative static paths; GitHub Actions builds and deploys the complete site. No historical profiles or tournament archives.
-- JSON schema 2: report version, map/colony hashes, seed, seat, result, per-team energy/count/awake, births, deaths, peak, faults, opcode counts and fees, optional timeline.
-- Snapshot format 2: magic ANTSNAP2; records H (inputs and settings, initial world and sources), S (cycle, result, sparse world, all ants, optional state/inbox), D (debug events), I (index of cycle and offset). Prefix: type byte, little-endian u32 payload length and u32 FNV-1a checksum. Payload numbers fixed width LE u32/u64 or IEEE binary64; strings u32 bytes + UTF-8. No struct dumps. Read through antquery; replay is same-engine only; version 1 snapshots are rejected.
+- JSON schema 2: engine version (2.1.0 for this ISA), report version, map/colony hashes, seed, seat, result, per-team energy/count/awake, births, deaths, peak, faults, opcode counts and fees, optional timeline.
+- Snapshot format 3: magic ANTSNAP3; records H (inputs and settings, initial world and sources), S (cycle, result, sparse world, all ants, optional state/inbox), D (debug events), I (index of cycle and offset). Prefix: type byte, little-endian u32 payload length and u32 FNV-1a checksum. Payload numbers fixed width LE u32/u64 or IEEE binary64; strings u32 bytes + UTF-8. No struct dumps. Read through antquery; replay is same-engine only; versions 1 and 2 snapshots are rejected.
 - `--every 0` produces replay inputs and empty index. Cycle 0/final mandatory otherwise. Optional sections, filter, cycle range and debug history configured using CLI or record config.

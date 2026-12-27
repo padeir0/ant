@@ -6,10 +6,7 @@
 ; [0..1] persistent heading; [2] consecutive dry steps.
 ; [3] spawn cooldown; [4] rest counter; [5] combat flag.
 ; r1 energy, r2 best food, r3/r4 candidate offset, r5/r6 birth scan.
-    rand 3 -> [0]
-    sub [0], 1 -> [0]
-    rand 3 -> [1]
-    sub [1], 1 -> [1]
+    rand-dir -> [0], [1]
 ; Threats take priority over gathering; marks and messages are not trusted.
 loop:
     mov 0 -> [5]
@@ -17,88 +14,74 @@ loop:
     goto threat if r0
 ; Refill before expansion unless already nearly full.
 peace:
-    energy -> r1
-    set-g r1, FULL -> r0
-    goto birth if r0
-    set-g food[0,0], MIN_FOOD -> r0
-    goto eat if r0
+    mov energy -> r1
+    goto birth if r1 > FULL
+    goto eat if food[0,0] > MIN_FOOD
 birth:
     goto cooldown if [3]
-    set-ge r1, REAVER_BIRTH -> r0
-    goto breeding if r0
+    goto breeding if r1 >= REAVER_BIRTH
     goto gather
 cooldown:
     sub [3], 1 -> [3]
     goto gather
 breeding:
     total-energy -> r0
-    set-ge r0, BIRTH_FOOD -> r0
-    goto spawn_scan if r0
+    goto spawn_scan if r0 >= BIRTH_FOOD
 ; Select the richest currently open adjacent tile.
 gather:
-    set-ge r1, FULL -> r0
-    goto full if r0
+    goto full if r1 >= FULL
     mov MIN_FOOD -> r2
     mov 0 -> r3
     mov 0 -> r4
     goto food0 if tags[-1,-1]
-    set-le food[-1,-1], r2 -> r0
-    goto food0 if r0
+    goto food0 if food[-1,-1] <= r2
     mov food[-1,-1] -> r2
     mov -1 -> r3
     mov -1 -> r4
 food0:
     goto food1 if tags[0,-1]
-    set-le food[0,-1], r2 -> r0
-    goto food1 if r0
+    goto food1 if food[0,-1] <= r2
     mov food[0,-1] -> r2
     mov 0 -> r3
     mov -1 -> r4
 food1:
     goto food2 if tags[1,-1]
-    set-le food[1,-1], r2 -> r0
-    goto food2 if r0
+    goto food2 if food[1,-1] <= r2
     mov food[1,-1] -> r2
     mov 1 -> r3
     mov -1 -> r4
 food2:
     goto food3 if tags[-1,0]
-    set-le food[-1,0], r2 -> r0
-    goto food3 if r0
+    goto food3 if food[-1,0] <= r2
     mov food[-1,0] -> r2
     mov -1 -> r3
     mov 0 -> r4
 food3:
     goto food4 if tags[1,0]
-    set-le food[1,0], r2 -> r0
-    goto food4 if r0
+    goto food4 if food[1,0] <= r2
     mov food[1,0] -> r2
     mov 1 -> r3
     mov 0 -> r4
 food4:
     goto food5 if tags[-1,1]
-    set-le food[-1,1], r2 -> r0
-    goto food5 if r0
+    goto food5 if food[-1,1] <= r2
     mov food[-1,1] -> r2
     mov -1 -> r3
     mov 1 -> r4
 food5:
     goto food6 if tags[0,1]
-    set-le food[0,1], r2 -> r0
-    goto food6 if r0
+    goto food6 if food[0,1] <= r2
     mov food[0,1] -> r2
     mov 0 -> r3
     mov 1 -> r4
 food6:
     goto food7 if tags[1,1]
-    set-le food[1,1], r2 -> r0
-    goto food7 if r0
+    goto food7 if food[1,1] <= r2
     mov food[1,1] -> r2
     mov 1 -> r3
     mov 1 -> r4
 food7:
-    set-g r2, MIN_FOOD -> r0
-    goto food_move if r0
+    goto food_move if r2 > MIN_FOOD
     goto no_adjacent_food
 food_move:
     move r3, r4
@@ -112,29 +95,22 @@ full:
     goto wander
 ; Search with a persistent heading, then rest and periodically probe.
 wander:
-    set-l r1, 250 -> r0
-    goto rest if r0
-    set-ge [2], DRY_STEPS -> r0
-    goto rest if r0
+    goto rest if r1 < 250
+    goto rest if [2] >= DRY_STEPS
     rand 8 -> r0
-    set-e r0, 0 -> r0
-    goto turn if r0
+    goto turn if r0 == 0
     goto turn if tags[[0],[1]]
 step:
     move [0], [1]
     add [2], 1 -> [2]
     goto loop
 turn:
-    rand 3 -> [0]
-    sub [0], 1 -> [0]
-    rand 3 -> [1]
-    sub [1], 1 -> [1]
+    rand-dir -> [0], [1]
     goto loop if tags[[0],[1]]
     goto step
 rest:
     add [4], 1 -> [4]
-    set-ge [4], REST_LOOPS -> r0
-    goto resume if r0
+    goto resume if [4] >= REST_LOOPS
     goto loop
 resume:
     mov 0 -> [4]
@@ -145,9 +121,8 @@ resume:
 threat:
     mov 1 -> [5]
     goto combat_wait if [3]
-    energy -> r1
-    set-ge r1, REAVER_BIRTH -> r0
-    goto spawn_scan if r0
+    mov energy -> r1
+    goto spawn_scan if r1 >= REAVER_BIRTH
     goto combat
 ; Prefer adjacent targets; then approach a visible rival one step away.
 combat:
@@ -181,72 +156,64 @@ fight0:
     attack -1, -1
     attack -1, -1
     goto loop if [3]
-    energy -> r1
-    set-ge r1, REAVER_BIRTH -> r0
-    goto loop if r0
+    mov energy -> r1
+    goto loop if r1 >= REAVER_BIRTH
     goto fight0 if enemies[-1,-1]
     goto loop
 fight1:
     attack 0, -1
     attack 0, -1
     goto loop if [3]
-    energy -> r1
-    set-ge r1, REAVER_BIRTH -> r0
-    goto loop if r0
+    mov energy -> r1
+    goto loop if r1 >= REAVER_BIRTH
     goto fight1 if enemies[0,-1]
     goto loop
 fight2:
     attack 1, -1
     attack 1, -1
     goto loop if [3]
-    energy -> r1
-    set-ge r1, REAVER_BIRTH -> r0
-    goto loop if r0
+    mov energy -> r1
+    goto loop if r1 >= REAVER_BIRTH
     goto fight2 if enemies[1,-1]
     goto loop
 fight3:
     attack -1, 0
     attack -1, 0
     goto loop if [3]
-    energy -> r1
-    set-ge r1, REAVER_BIRTH -> r0
-    goto loop if r0
+    mov energy -> r1
+    goto loop if r1 >= REAVER_BIRTH
     goto fight3 if enemies[-1,0]
     goto loop
 fight4:
     attack 1, 0
     attack 1, 0
     goto loop if [3]
-    energy -> r1
-    set-ge r1, REAVER_BIRTH -> r0
-    goto loop if r0
+    mov energy -> r1
+    goto loop if r1 >= REAVER_BIRTH
     goto fight4 if enemies[1,0]
     goto loop
 fight5:
     attack -1, 1
     attack -1, 1
     goto loop if [3]
-    energy -> r1
-    set-ge r1, REAVER_BIRTH -> r0
-    goto loop if r0
+    mov energy -> r1
+    goto loop if r1 >= REAVER_BIRTH
     goto fight5 if enemies[-1,1]
     goto loop
 fight6:
     attack 0, 1
     attack 0, 1
     goto loop if [3]
-    energy -> r1
-    set-ge r1, REAVER_BIRTH -> r0
-    goto loop if r0
+    mov energy -> r1
+    goto loop if r1 >= REAVER_BIRTH
     goto fight6 if enemies[0,1]
     goto loop
 fight7:
     attack 1, 1
     attack 1, 1
     goto loop if [3]
-    energy -> r1
-    set-ge r1, REAVER_BIRTH -> r0
-    goto loop if r0
+    mov energy -> r1
+    goto loop if r1 >= REAVER_BIRTH
     goto fight7 if enemies[1,1]
     goto loop
 chase00:
@@ -287,7 +254,7 @@ spawn_scan:
     rand 8 -> r5
     mov 0 -> r6
 spawn_try:
-    set-ge r5, 4 -> r0
+    set r0 if r5 >= 4
     add r5, r0 -> r3
     mod r3, 3 -> r4
     sub r4, 1 -> r4
@@ -295,18 +262,16 @@ spawn_try:
     floor r3 -> r3
     sub r3, 1 -> r3
     goto spawn_next if tags[r4,r3]
-    energy -> r1
+    mov energy -> r1
     spawn marauder, r4, r3
-    energy -> r0
+    mov energy -> r0
     sub r1, r0 -> r0
-    set-g r0, 50 -> r0
-    goto loop if r0
+    goto loop if r0 > 50
     mov 12 -> [3]
     goto spawn_done
 spawn_next:
     add r6, 1 -> r6
-    set-ge r6, 8 -> r0
-    goto spawn_blocked if r0
+    goto spawn_blocked if r6 >= 8
     add r5, 1 -> r5
     mod r5, 8 -> r5
     goto spawn_try

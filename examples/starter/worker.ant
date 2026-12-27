@@ -4,17 +4,7 @@
 .radius 1
 loop:
     harvest
-    rand 9 -> r1
-    mod r1, 3 -> [0]
-    sub [0], 1 -> [0]
-    div r1, 3 -> [1]
-    floor [1] -> [1]
-    sub [1], 1 -> [1]
+    rand-dir -> [0], [1]
     attack [0], [1]
-    mod r1, 3 -> [0]
-    sub [0], 1 -> [0]
-    div r1, 3 -> [1]
-    floor [1] -> [1]
-    sub [1], 1 -> [1]
     move [0], [1]
     goto loop

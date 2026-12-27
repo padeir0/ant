@@ -3,7 +3,7 @@
 #include "antEngine.h"
 #include "antJson.h"
 
-#define antReport_VERSION "2.0.0"
+#define antReport_VERSION "2.1.0"
 static inline uint32_t antReport_colonyHash(const Colony *c) {
   uint32_t h=antConfig_hash(antConfig_HASHINIT,c->id); int i=0;
   while(i<c->nclasses) { h=antConfig_hash(antConfig_hash(h,c->classes[i].file),c->classes[i].source); i++; }

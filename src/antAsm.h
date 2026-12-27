@@ -7,12 +7,13 @@
 
 typedef enum {
   antAsm_V_IMM, antAsm_V_REG, antAsm_V_MEM, antAsm_V_NENERGY, antAsm_V_NTAGS, antAsm_V_NMARK, antAsm_V_NTTL,
-  antAsm_V_NOBSTACLE, antAsm_V_NFRIEND, antAsm_V_NENEMY
+  antAsm_V_NOBSTACLE, antAsm_V_NFRIEND, antAsm_V_NENEMY, antAsm_V_ENERGY, antAsm_V_POSX, antAsm_V_POSY
 } Kind;
 
+typedef enum { antAsm_C_TRUTH, antAsm_C_EQ, antAsm_C_NE, antAsm_C_LT, antAsm_C_LE, antAsm_C_GT, antAsm_C_GE } AntComparison;
 typedef struct { uint8_t kind, akind, index, mkind, ykind, yakind, yindex; double value, yvalue; } Operand;
 typedef struct {
-  uint8_t op, nargs;
+  uint8_t op, nargs, cmp, field, filter;
   int line, target;
   Operand a[6];
   char *ref;
@@ -47,6 +48,8 @@ typedef struct {
   i_AntSym *symbols, *labels;
   size_t nsymbols, nlabels, capacity;
   LinearAlloc *arena;
+  const Config *cfg; const Colony *colony; const Class *cls;
+  i_AntLine *pending;
 } i_AntAsm;
 
 static inline int i_antAsm_error(const i_AntAsm *a, const char *message) {
@@ -97,9 +100,27 @@ static inline int i_antAsm_register(const char *s) {
       s[1] <= '7' && !s[2]) return s[1] - '0';
   return -1;
 }
+static inline int i_antAsm_special(const char *s) {
+  if(i_antAsm_eq(s,"energy")) return antAsm_V_ENERGY;
+  if(i_antAsm_eq(s,"pos-x")) return antAsm_V_POSX;
+  if(i_antAsm_eq(s,"pos-y")) return antAsm_V_POSY;
+  return 0;
+}
+static inline int i_antAsm_reserved(const char *s) {
+  return i_antAsm_special(s) || !strcmp(s,"CAPACITY") || !strcmp(s,"CONSTRUCTION_COST") ||
+    !strcmp(s,"SPAWN_COST") || !strncmp(s,"FEE_",4);
+}
+static inline double antAsm_constructionCost(const Class *k,const Config *c) {
+  double r=k->radius,m=k->memory,n=k->ncode;
+  return ceil(c->alpha*k->size+c->memoryCoeff*(m*m)+c->codeCoeff*(n*n)+c->radiusCoeff*(r*r*r));
+}
+static inline double antAsm_spawnCost(const Class *k,const Config *c) {
+  return c->costs[antConfig_OP_SPAWN]+antAsm_constructionCost(k,c);
+}
+
 static inline int i_antAsm_symbol(i_AntAsm *a, char *name, double value, int label) {
   size_t n = i_antAsm_ident(name);
-  if (!n || name[n] || i_antAsm_register(name) >= 0 ||
+  if (!n || name[n] || i_antAsm_register(name) >= 0 || i_antAsm_reserved(name) ||
       i_antAsm_find(a->symbols, a->nsymbols, name) >= 0 ||
       i_antAsm_find(a->labels, a->nlabels, name) >= 0 ||
       a->nsymbols + a->nlabels >= a->capacity)
@@ -154,7 +175,7 @@ static inline int antAsm_tunables(const SourceFile *files,int count,AntTunable *
           v=i_antAsm_trim(v);
         }
         if(k!=5 || *v || strlen(parts[0])>=sizeof params[n].name ||
-            i_antAsm_ident(parts[0])!=strlen(parts[0]) || i_antAsm_register(parts[0])>=0) goto invalid;
+            i_antAsm_ident(parts[0])!=strlen(parts[0]) || i_antAsm_register(parts[0])>=0 || i_antAsm_reserved(parts[0])) goto invalid;
         AntTunable t={0}; strcpy(t.name,parts[0]); t.file=f; t.line=line;
         if(!i_antAsm_number(parts[1],&t.initial) || !i_antAsm_number(parts[2],&t.min) ||
            !i_antAsm_number(parts[3],&t.max) || !i_antAsm_number(parts[4],&t.step) ||
@@ -182,15 +203,64 @@ static inline double antAsm_tuneValue(const AntTunable *param,int index) {
   if(index==param->last) return param->max;
   return param->min+param->step*index;
 }
+/* Class sizes are known before any instruction is encoded. */
+static inline int i_antAsm_builtin(i_AntAsm *a,const char *s,double *out) {
+  const Config *cfg=a->cfg;
+  const Class *cls=a->cls;
+  const char *open=strchr(s,'(');
+  const char *close=open?strchr(open+1,')'):NULL;
+  char name[64],arg[128];
+  size_t len=open?(size_t)(open-s):strlen(s);
+  if(len>=sizeof name) return 0;
+  memcpy(name,s,len); name[len]=0;
+  if(open) {
+    if(!close || close[1] || close==open+1 || (size_t)(close-open-1)>=sizeof arg) return 0;
+    size_t n=(size_t)(close-open-1);
+    memcpy(arg,open+1,n); arg[n]=0;
+  }
+  if(!strcmp(name,"CAPACITY") || !strcmp(name,"CONSTRUCTION_COST") || !strcmp(name,"SPAWN_COST")) {
+    if(open) {
+      int k=0;
+      while(k<a->colony->nclasses && strcmp(a->colony->classes[k].name,arg)) k++;
+      if(k==a->colony->nclasses) return 0;
+      cls=&a->colony->classes[k];
+    } else if(!strcmp(name,"SPAWN_COST")) return 0;
+    *out=!strcmp(name,"CAPACITY")?cls->size:!strcmp(name,"SPAWN_COST")?
+      antAsm_spawnCost(cls,cfg):antAsm_constructionCost(cls,cfg);
+    return 1;
+  }
+  if(!strcmp(name,"FEE_MARK") && open) {
+    double ttl;
+    int k=i_antAsm_find(a->symbols,a->nsymbols,arg);
+    if(k>=0) ttl=a->symbols[k].value;
+    else if(!i_antAsm_number(arg,&ttl)) return 0;
+    if(ttl!=floor(ttl) || ttl<1 || ttl>cfg->maxTtl) return 0;
+    *out=cfg->costs[antConfig_OP_MARK]+ceil(ttl*cfg->costPerCycle); return 1;
+  }
+  if(open) return 0;
+  if(!strcmp(name,"FEE_MOVE")) { *out=antConfig_moveCost(cls->size,cfg); return 1; }
+  if(!strcmp(name,"FEE_MARK_BASE")) { *out=cfg->costs[antConfig_OP_MARK]; return 1; }
+  if(!strcmp(name,"FEE_MARK_TTL_RATE")) { *out=cfg->costPerCycle; return 1; }
+  const char *names[]={"FEE_HARVEST","FEE_DEPOSIT","FEE_ATTACK","FEE_BUILD","FEE_SPAWN","FEE_SEND","FEE_RECV","FEE_READ"};
+  const int ops[]={antConfig_OP_HARVEST,antConfig_OP_DEPOSIT,antConfig_OP_ATTACK,antConfig_OP_BUILD,antConfig_OP_SPAWN,antConfig_OP_SEND,antConfig_OP_RECV,antConfig_OP_READ};
+  size_t k=0;
+  while(k<sizeof ops/sizeof *ops) {
+    if(!strcmp(name,names[k])) { *out=cfg->costs[ops[k]]; return 1; }
+    k++;
+  }
+  return 0;
+}
 static inline int i_antAsm_scalar(i_AntAsm *a, const char *s, Operand *out) {
   *out = (Operand){0};
   int reg = i_antAsm_register(s);
   if (reg >= 0) {
     out->kind = antAsm_V_REG; out->index = (uint8_t)reg; return 1;
   }
+  int special=i_antAsm_special(s);
+  if(special) { out->kind=(uint8_t)special; return 1; }
   int sym = i_antAsm_find(a->symbols, a->nsymbols, s);
   if (sym >= 0) out->value = a->symbols[sym].value;
-  else if (!i_antAsm_number(s, &out->value))
+  else if (!i_antAsm_number(s, &out->value) && !i_antAsm_builtin(a,s,&out->value))
     return i_antAsm_error(a, "unknown operand or invalid number");
   return 1;
 }
@@ -236,6 +306,12 @@ static inline int i_antAsm_offset(i_AntAsm *a,char *s,Operand *out,int radius) {
     return i_antAsm_error(a,"tile offset out of sensing radius");
   return 1;
 }
+static inline int i_antAsm_field(const char *s) {
+  const char *names[]={"food","tags","marks","ttls","obstacles","friends","enemies"};
+  int k=0;
+  while(k<7 && !i_antAsm_eq(names[k],s)) k++;
+  return k==7?0:antAsm_V_NENERGY+k;
+}
 static inline int i_antAsm_value(i_AntAsm *a, char *s, Operand *out) {
   if (*s == '[') return i_antAsm_mem(a, s, out);
   char *open = strchr(s, '[');
@@ -243,17 +319,15 @@ static inline int i_antAsm_value(i_AntAsm *a, char *s, Operand *out) {
   size_t n = strlen(open);
   if (n < 5 || open[n-1] != ']')
     return i_antAsm_error(a, "expected tile array[dx, dy]");
-  const char *names[] = {"food","tags","marks","ttls","obstacles","friends","enemies"};
-  int k = 0;
-  *open = 0;
-  while (k < 7 && !i_antAsm_eq(names[k], s)) k++;
-  *open = '[';
-  if (k == 7) return i_antAsm_error(a, "unknown tile array");
+  *open=0;
+  int k=i_antAsm_field(s);
+  *open='[';
+  if(!k) return i_antAsm_error(a,"unknown tile array");
   open[n-1] = 0;
   char *parts[2]; Operand x,y;
   if(i_antAsm_split(open+1,parts,2)!=2) return i_antAsm_error(a,"expected tile array[dx, dy]");
   if(!i_antAsm_offset(a,parts[0],&x,a->radius) || !i_antAsm_offset(a,parts[1],&y,a->radius)) return 0;
-  *out=(Operand){.kind=(uint8_t)(antAsm_V_NENERGY+k),.akind=x.kind,.mkind=x.akind,.index=x.index,.value=x.value,
+  *out=(Operand){.kind=(uint8_t)k,.akind=x.kind,.mkind=x.akind,.index=x.index,.value=x.value,
     .ykind=y.kind,.yakind=y.akind,.yindex=y.index,.yvalue=y.value};
   return 1;
 }
@@ -268,13 +342,95 @@ static inline int i_antAsm_step(i_AntAsm *a,char *s,Operand *out) {
     return i_antAsm_error(a,"physical action offset must be -1, 0 or 1");
   return 1;
 }
+/* A keyword must be a complete top-level whitespace-delimited token. */
+static inline char *i_antAsm_keyword(char *s,const char *key) {
+  size_t n=strlen(key); char *p=s; int depth=0;
+  while(*p) {
+    if(*p=='[' || *p=='(') depth++;
+    else if(*p==']' || *p==')') depth--;
+    if(!depth && (p==s || isspace((unsigned char)p[-1]))) {
+      size_t k=0;
+      while(k<n && p[k] && tolower((unsigned char)p[k])==key[k]) k++;
+      if(k==n && (!p[k] || isspace((unsigned char)p[k]))) return p;
+    }
+    p++;
+  }
+  return NULL;
+}
+static inline int i_antAsm_condition(i_AntAsm *a,char *s,Instr *in,int spatial) {
+  char *p=s; int depth=0,cmp=antAsm_C_TRUTH,width=0;
+  while(*p) {
+    if(*p=='[' || *p=='(') depth++;
+    else if(*p==']' || *p==')') depth--;
+    if(!depth && strchr("=!<>",*p)) {
+      if(*p=='=' && p[1]=='=') { cmp=antAsm_C_EQ; width=2; }
+      else if(*p=='!' && p[1]=='=') { cmp=antAsm_C_NE; width=2; }
+      else if(*p=='<') { cmp=p[1]=='='?antAsm_C_LE:antAsm_C_LT; width=p[1]=='='?2:1; }
+      else if(*p=='>') { cmp=p[1]=='='?antAsm_C_GE:antAsm_C_GT; width=p[1]=='='?2:1; }
+      else return i_antAsm_error(a,"invalid comparison");
+      break;
+    }
+    p++;
+  }
+  in->cmp=(uint8_t)cmp;
+  char *rhs=NULL;
+  if(width) { *p=0; rhs=i_antAsm_trim(p+width); }
+  char *left=i_antAsm_trim(s);
+  if(spatial) {
+    int f=i_antAsm_field(left);
+    if(!f) return i_antAsm_error(a,"expected tile field in spatial predicate");
+    in->filter=(uint8_t)f;
+  } else if(!i_antAsm_value(a,left,&in->a[0])) return 0;
+  return !rhs || i_antAsm_value(a,rhs,&in->a[1]);
+}
+static inline int i_antAsm_outputs(i_AntAsm *a,Instr *in,char **names,int start,int n) {
+  int i=0;
+  while(i<n) {
+    Operand *o=&in->a[start+i];
+    if(!i_antAsm_dest(a,names[i],o)) return 0;
+    int j=0;
+    while(j<i) {
+      Operand *p=&in->a[start+j];
+      if(p->kind==o->kind && p->akind==o->akind && p->index==o->index && p->value==o->value)
+        return i_antAsm_error(a,"output destinations must be distinct");
+      j++;
+    }
+    i++;
+  }
+  return 1;
+}
+static inline int i_antAsm_query(i_AntAsm *a,Instr *in,char *rest) {
+  char *arrow=strstr(rest,"->"),*outputs[3];
+  int find=in->op==antConfig_OP_FIND,n=find?2:3;
+  if(!arrow || strstr(arrow+2,"->")) return i_antAsm_error(a,"expected one ->");
+  *arrow=0;
+  if(i_antAsm_split(arrow+2,outputs,3)!=n || !i_antAsm_outputs(a,in,outputs,2,n))
+    return i_antAsm_error(a,"invalid spatial query destinations");
+  char *within=i_antAsm_keyword(rest,"within");
+  in->a[0]=(Operand){.value=a->radius};
+  if(within) {
+    *within=0;
+    if(!i_antAsm_value(a,i_antAsm_trim(within+6),&in->a[0])) return 0;
+    double r=in->a[0].value;
+    if(in->a[0].kind==antAsm_V_IMM && (r!=floor(r) || r<0 || r>a->radius))
+      return i_antAsm_error(a,"query radius out of bounds");
+  }
+  char *predicate=find?rest:i_antAsm_keyword(rest,"where");
+  if(!find) {
+    if(predicate) { *predicate=0; predicate+=5; }
+    int f=i_antAsm_field(i_antAsm_trim(rest));
+    if(!f) return i_antAsm_error(a,"expected tile field");
+    in->field=(uint8_t)f;
+  }
+  return !predicate || i_antAsm_condition(a,i_antAsm_trim(predicate),in,1);
+}
+
 static inline int i_antAsm_encode(i_AntAsm *a, Instr *in, char *rest, int ncode) {
   char *x[8], *y[8];
   int ni=-1,no=0;
   switch(in->op) {
     case antConfig_OP_ADD: case antConfig_OP_SUB: case antConfig_OP_MUL: case antConfig_OP_DIV: case antConfig_OP_MOD:
-    case antConfig_OP_ATAN2: case antConfig_OP_SETG: case antConfig_OP_SETL: case antConfig_OP_SETGE: case antConfig_OP_SETLE:
-    case antConfig_OP_SETE: case antConfig_OP_SETNE: ni=2; no=1; break;
+    case antConfig_OP_ATAN2: case antConfig_OP_AND: case antConfig_OP_OR: ni=2; no=1; break;
     case antConfig_OP_MOV: case antConfig_OP_FLOOR: case antConfig_OP_CEIL: case antConfig_OP_ABS: case antConfig_OP_SQRT:
     case antConfig_OP_SIN: case antConfig_OP_COS: case antConfig_OP_RAND: ni=1; no=1; break;
     case antConfig_OP_DIST: case antConfig_OP_INNER: ni=4; no=1; break;
@@ -283,9 +439,9 @@ static inline int i_antAsm_encode(i_AntAsm *a, Instr *in, char *rest, int ncode)
     case antConfig_OP_SCALE: ni=3; no=2; break;
     case antConfig_OP_COLINEAR: ni=5; no=1; break;
     case antConfig_OP_CLAMP: ni=3; no=1; break;
-    case antConfig_OP_ENERGY: case antConfig_OP_OBSTACLECOUNT: case antConfig_OP_FRIENDCOUNT:
+    case antConfig_OP_OBSTACLECOUNT: case antConfig_OP_FRIENDCOUNT:
     case antConfig_OP_ENEMYCOUNT: case antConfig_OP_TOTALENERGY: case antConfig_OP_TOTALMARKS: ni=0; no=1; break;
-    case antConfig_OP_POSITION: ni=0; no=2; break;
+    case antConfig_OP_RANDDIR: ni=0; no=2; break;
     case antConfig_OP_STRONGESTMARK: case antConfig_OP_WEAKESTMARK: case antConfig_OP_RECV: ni=0; no=3; break;
     case antConfig_OP_READ: ni=0; no=strchr(rest,',')?2:1; break;
     default: break;
@@ -301,39 +457,41 @@ static inline int i_antAsm_encode(i_AntAsm *a, Instr *in, char *rest, int ncode)
       if(!i_antAsm_value(a,x[i],&in->a[i])) return 0;
       i++;
     }
-    i=0;
-    while(i<no) {
-      Operand *o=&in->a[ni+i];
-      if(!i_antAsm_dest(a,y[i],o)) return 0;
-      int j=0;
-      while(j<i) {
-        Operand *p=&in->a[ni+j];
-        if(p->kind==o->kind && p->akind==o->akind &&
-           p->index==o->index && p->value==o->value)
-          return i_antAsm_error(a,"output destinations must be distinct");
-        j++;
-      }
-      i++;
-    }
+    if(!i_antAsm_outputs(a,in,y,ni,no)) return 0;
     in->nargs=(uint8_t)(ni+no);
     return 1;
   }
-  if(in->op==antConfig_OP_GOTO) {
-    char *p=rest;
-    while(*p && !isspace((unsigned char)*p)) p++;
-    char *condition=NULL;
-    if(*p) {
-      *p++=0;
-      p=i_antAsm_trim(p);
-      if(tolower((unsigned char)p[0])!='i' || tolower((unsigned char)p[1])!='f' ||
-         !isspace((unsigned char)p[2])) return i_antAsm_error(a,"expected goto LABEL [if VALUE]");
-      condition=i_antAsm_trim(p+2);
+  if(in->op==antConfig_OP_ARGMAX || in->op==antConfig_OP_ARGMIN || in->op==antConfig_OP_FIND)
+    return i_antAsm_query(a,in,rest);
+  if(in->op==antConfig_OP_GOTO || in->op==antConfig_OP_SET) {
+    char *condition=NULL,*left=rest;
+    if(in->op==antConfig_OP_SET) {
+      condition=i_antAsm_keyword(rest,"if");
+      if(condition) { *condition=0; condition=i_antAsm_trim(condition+2); }
+      if(!condition || !i_antAsm_dest(a,i_antAsm_trim(left),&in->a[2]))
+        return i_antAsm_error(a,"expected set DESTINATION if CONDITION");
+    } else {
+      char *end=rest;
+      while(*end && !isspace((unsigned char)*end)) end++;
+      if(*end) {
+        *end++=0; end=i_antAsm_trim(end);
+        if(i_antAsm_keyword(end,"if")!=end) return i_antAsm_error(a,"expected goto LABEL [if CONDITION]");
+        condition=i_antAsm_trim(end+2);
+      }
+      int label=i_antAsm_find(a->labels,a->nlabels,left);
+      if(label<0 || a->labels[label].value>=ncode) return i_antAsm_error(a,"unknown or empty label");
+      in->target=(int)a->labels[label].value;
     }
-    int label=i_antAsm_find(a->labels,a->nlabels,rest);
-    if(label<0 || a->labels[label].value>=ncode) return i_antAsm_error(a,"unknown or empty label");
-    in->target=(int)a->labels[label].value;
     in->nargs=(uint8_t)(condition!=NULL);
-    return condition ? i_antAsm_value(a,condition,&in->a[0]) : 1;
+    return !condition || i_antAsm_condition(a,condition,in,0);
+  }
+  if(in->op==antConfig_OP_SPAWN) {
+    char *arrow=strstr(rest,"->");
+    if(arrow) {
+      *arrow=0;
+      if(strstr(arrow+2,"->") || !i_antAsm_dest(a,i_antAsm_trim(arrow+2),&in->a[2])) return 0;
+      in->nargs=3;
+    } else in->nargs=2;
   }
   int count=i_antAsm_split(rest,x,8);
   switch(in->op) {
@@ -350,7 +508,7 @@ static inline int i_antAsm_encode(i_AntAsm *a, Instr *in, char *rest, int ncode)
       if(count==3) { in->nargs=3; return i_antAsm_step(a,x[0],&in->a[0]) && i_antAsm_step(a,x[1],&in->a[1]) && i_antAsm_value(a,x[2],&in->a[2]); } break;
     case antConfig_OP_SPAWN:
       if(count==3 && i_antAsm_ident(x[0])==strlen(x[0])) {
-        in->ref=i_antAsm_copy(a->arena,x[0]); in->nargs=2;
+        in->ref=i_antAsm_copy(a->arena,x[0]);
         return in->ref && i_antAsm_step(a,x[1],&in->a[0]) && i_antAsm_step(a,x[2],&in->a[1]);
       }
       break;
@@ -404,7 +562,7 @@ static inline int i_antAsm_directive(i_AntAsm *a, Class *cls, char *line, double
 /* Temporary parsing allocations are reclaimed together with the colony arena. */
 static inline int i_antAsm_class(LinearAlloc *arena, const SourceFile *src,
     const Config *cfg, char *error, size_t errorSize, Class *cls,
-    const AntTunable *params,int nparams,const int *indices) {
+    const AntTunable *params,int nparams,const int *indices,i_AntAsm *context) {
   cls->file=i_antAsm_copy(arena,src->file);
   cls->source=i_antAsm_copy(arena,src->source);
   if(!cls->file || !cls->source) return 0;
@@ -466,15 +624,20 @@ static inline int i_antAsm_class(LinearAlloc *arena, const SourceFile *src,
     return i_antAsm_error(&a,"class metadata or instruction count out of bounds");
   cls->size=(int)meta[0]; cls->memory=(int)meta[1]; a.memory=cls->memory;
   cls->radius=(int)meta[2]; a.radius=cls->radius; cls->ncode=npending;
+  a.pending=pending; a.cfg=cfg; a.cls=cls; *context=a;
+  return 1;
+}
+static inline int i_antAsm_encodeClass(i_AntAsm *a,const Colony *colony,Class *cls) {
+  a->colony=colony;
   int k=0;
-  while(k<npending) {
+  while(k<cls->ncode) {
     Instr *in=&cls->code[k];
-    a.line=in->line=pending[k].line;
+    a->line=in->line=a->pending[k].line;
     int op=0;
-    while(op<antConfig_OP_COUNT && !i_antAsm_eq(pending[k].op,antConfig_opName(op))) op++;
-    if(op==antConfig_OP_COUNT) return i_antAsm_error(&a,"unknown instruction");
+    while(op<antConfig_OP_COUNT && !i_antAsm_eq(a->pending[k].op,antConfig_opName(op))) op++;
+    if(op==antConfig_OP_COUNT) return i_antAsm_error(a,"unknown instruction");
     in->op=(uint8_t)op;
-    if(!i_antAsm_encode(&a,in,pending[k].rest,npending)) return 0;
+    if(!i_antAsm_encode(a,in,a->pending[k].rest,cls->ncode)) return 0;
     k++;
   }
   return 1;
@@ -484,21 +647,13 @@ static inline void antAsm_free(Colony *colony) {
   memset(colony,0,sizeof *colony);
 }
 
-static inline double antAsm_constructionCost(const Class *k,const Config *c) {
-  double r=k->radius,m=k->memory,n=k->ncode;
-  return ceil(c->alpha*k->size+c->memoryCoeff*(m*m)+c->codeCoeff*(n*n)+c->radiusCoeff*(r*r*r));
-}
-static inline double antAsm_spawnCost(const Class *k,const Config *c) {
-  return c->costs[antConfig_OP_SPAWN]+antAsm_constructionCost(k,c);
-}
-
 /* No file access. Sources are copied; call antAsm_free on successful output. */
 static inline Status antAsm_compileTuned(IAllocator allocator,const Config *cfg,
     const char *id,const char *name,const char *queen, const SourceFile *files,int count,
     char *error,size_t errorSize,Colony *out,const int *indices) {
   memset(out,0,sizeof *out);
   if(errorSize) snprintf(error,errorSize,"assembly allocation failed");
-  if(!id || !name || !queen || count<1 || count>cfg->maxClasses) return status_BADSIZE;
+  if(!id || !name || !queen || count<1 || count>cfg->maxClasses || count>64) return status_BADSIZE;
   AntTunable params[antAsm_MAX_TUNABLES];
   int nparams=antAsm_tunables(files,count,params,error,errorSize);
   if(nparams<0) return status_UNEXPECTEDTOKEN;
@@ -526,10 +681,11 @@ static inline Status antAsm_compileTuned(IAllocator allocator,const Config *cfg,
   if(!out->id || !out->name || !out->classes) { antAsm_free(out); return status_OUTOFMEMORY; }
   memset(out->classes,0,(size_t)count*sizeof(Class));
   out->queen=-1; out->nclasses=count;
+  i_AntAsm contexts[64];
   i=0;
   while(i<count) {
     Class *cls=&out->classes[i];
-    if(!i_antAsm_class(arena,&files[i],cfg,error,errorSize,cls,params,nparams,indices)) { antAsm_free(out); return status_UNEXPECTEDTOKEN; }
+    if(!i_antAsm_class(arena,&files[i],cfg,error,errorSize,cls,params,nparams,indices,&contexts[i])) { antAsm_free(out); return status_UNEXPECTEDTOKEN; }
     int j=0;
     while(j<i) {
       if(!strcmp(cls->name,out->classes[j].name)) {
@@ -550,6 +706,7 @@ static inline Status antAsm_compileTuned(IAllocator allocator,const Config *cfg,
   i=0;
   while(i<count) {
     Class *cls=&out->classes[i];
+    if(!i_antAsm_encodeClass(&contexts[i],out,cls)) { antAsm_free(out); return status_UNEXPECTEDTOKEN; }
     int k=0;
     while(k<cls->ncode) {
       Instr *in=&cls->code[k++];

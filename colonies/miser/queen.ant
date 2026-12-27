@@ -9,68 +9,34 @@
 .tune SEARCH_BUDGET 28 8 68 4
 
 loop:
-    energy -> r7
-    set-g [2], 0 -> r0
+    mov energy -> r7
+    set r0 if [2] > 0
     sub [2], r0 -> [2]
     enemy-count -> r0
     goto contact if r0
     goto economy
 contact:
-    set-ge r7, 15400 -> r0
-    goto economy if r0
-    goto strike0 if enemies[-1,-1]
-    goto strike1 if enemies[0,-1]
-    goto strike2 if enemies[1,-1]
-    goto strike3 if enemies[-1,0]
-    goto strike4 if enemies[1,0]
-    goto strike5 if enemies[-1,1]
-    goto strike6 if enemies[0,1]
-    goto strike7 if enemies[1,1]
-    goto economy
-strike0:
-    attack -1, -1
-    goto loop
-strike1:
-    attack 0, -1
-    goto loop
-strike2:
-    attack 1, -1
-    goto loop
-strike3:
-    attack -1, 0
-    goto loop
-strike4:
-    attack 1, 0
-    goto loop
-strike5:
-    attack -1, 1
-    goto loop
-strike6:
-    attack 0, 1
-    goto loop
-strike7:
-    attack 1, 1
+    goto economy if r7 >= 15400
+    argmax enemies within 1 -> r3, r4, r0
+    goto economy if r0 != 1
+    attack r3, r4
     goto loop
 economy:
     goto feed if [2]
     total-energy -> r0
-    set-l r0, PRODUCTIVE -> r0
-    goto feed if r0
-    set-l [1], WORKERS -> r0
-    goto recruit if r0
-    set-l r7, 5400 -> r0
-    goto feed if r0
+    goto feed if r0 < PRODUCTIVE
+    goto recruit if [1] < WORKERS
+    goto feed if r7 < 5400
     mov 0 -> r6
     goto birth
 recruit:
-    set-l r7, 7100 -> r0
-    goto feed if r0
+    goto feed if r7 < 7100
     mov 1 -> r6
 birth:
     rand 8 -> r1
     mov 8 -> r2
 birth_scan:
-    set-ge r1, 4 -> r0
+    set r0 if r1 >= 4
     add r1, r0 -> r0
     mod r0, 3 -> r3
     div r0, 3 -> r4
@@ -79,17 +45,16 @@ birth_scan:
     sub r4, 1 -> r4
     goto birth_next if tags[r3,r4]
     goto worker_birth if r6
-    set-g food[r3,r4], 60 -> r0
-    goto birth_next if r0
+    goto birth_next if food[r3,r4] > 60
     spawn vault, r3, r4
     mov BACKOFF -> [2]
     goto loop
 worker_birth:
-    energy -> [3]
+    mov energy -> [3]
     spawn worker, r3, r4
-    energy -> r0
+    mov energy -> r0
     sub [3], r0 -> r0
-    set-g r0, 75 -> r0
+    set r0 if r0 > 75
     add [1], r0 -> [1]
     mov BACKOFF -> [2]
     goto loop
@@ -100,42 +65,27 @@ birth_next:
     goto birth_scan if r2
     mov BACKOFF -> [2]
 feed:
-    set-ge r7, 15480 -> r0
-    goto loop if r0
-    set-ge food[0,0], MIN_FOOD -> r0
-    goto eat if r0
-    set-ge food[-1,-1], MIN_FOOD -> r0
-    goto food0 if r0
+    goto loop if r7 >= 15480
+    goto eat if food[0,0] >= MIN_FOOD
+    goto food0 if food[-1,-1] >= MIN_FOOD
 next0:
-    set-ge food[0,-1], MIN_FOOD -> r0
-    goto food1 if r0
+    goto food1 if food[0,-1] >= MIN_FOOD
 next1:
-    set-ge food[1,-1], MIN_FOOD -> r0
-    goto food2 if r0
+    goto food2 if food[1,-1] >= MIN_FOOD
 next2:
-    set-ge food[-1,0], MIN_FOOD -> r0
-    goto food3 if r0
+    goto food3 if food[-1,0] >= MIN_FOOD
 next3:
-    set-ge food[1,0], MIN_FOOD -> r0
-    goto food4 if r0
+    goto food4 if food[1,0] >= MIN_FOOD
 next4:
-    set-ge food[-1,1], MIN_FOOD -> r0
-    goto food5 if r0
+    goto food5 if food[-1,1] >= MIN_FOOD
 next5:
-    set-ge food[0,1], MIN_FOOD -> r0
-    goto food6 if r0
+    goto food6 if food[0,1] >= MIN_FOOD
 next6:
-    set-ge food[1,1], MIN_FOOD -> r0
-    goto food7 if r0
+    goto food7 if food[1,1] >= MIN_FOOD
 next7:
-    set-ge [0], SEARCH_BUDGET -> r0
-    goto loop if r0
-    set-l r7, 400 -> r0
-    goto loop if r0
-    rand 3 -> r3
-    sub r3, 1 -> r3
-    rand 3 -> r4
-    sub r4, 1 -> r4
+    goto loop if [0] >= SEARCH_BUDGET
+    goto loop if r7 < 400
+    rand-dir -> r3, r4
     goto loop if tags[r3,r4]
     add [0], 1 -> [0]
     move r3, r4

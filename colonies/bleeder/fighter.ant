@@ -6,16 +6,13 @@
 init:
     goto loop if [15]
     mov 1 -> [15]
-    rand 3 -> [0]
-    sub [0], 1 -> [0]
-    rand 3 -> [1]
-    sub [1], 1 -> [1]
+    rand-dir -> [0], [1]
     goto loop
 
 ; Decision loop: free observations before paid actions.
 loop:
-    energy -> r7
-    set-g [2], 0 -> r0
+    mov energy -> r7
+    set r0 if [2] > 0
     sub [2], r0 -> [2]
     goto threats
 threats:
@@ -31,8 +28,7 @@ contact:
     goto bite5 if enemies[-1,1]
     goto bite6 if enemies[0,1]
     goto bite7 if enemies[1,1]
-    set-ge r7, 6800 -> r0
-    goto production if r0
+    goto production if r7 >= 6800
     goto pursue0 if enemies[0,-2]
     goto pursue1 if enemies[2,0]
     goto pursue2 if enemies[0,2]
@@ -75,92 +71,76 @@ pursue7:
     move -1, 1
     goto loop
 bite0:
-    set-ge r7, 6780 -> r0
-    goto full_contact if r0
+    goto full_contact if r7 >= 6780
     goto hit0 if enemies[-1,-1]
     goto production
 hit0:
     attack -1, -1
-    energy -> r7
-    set-l r7, 6780 -> r0
-    goto bite0 if r0
+    mov energy -> r7
+    goto bite0 if r7 < 6780
     goto loop
 bite1:
-    set-ge r7, 6780 -> r0
-    goto full_contact if r0
+    goto full_contact if r7 >= 6780
     goto hit1 if enemies[0,-1]
     goto production
 hit1:
     attack 0, -1
-    energy -> r7
-    set-l r7, 6780 -> r0
-    goto bite1 if r0
+    mov energy -> r7
+    goto bite1 if r7 < 6780
     goto loop
 bite2:
-    set-ge r7, 6780 -> r0
-    goto full_contact if r0
+    goto full_contact if r7 >= 6780
     goto hit2 if enemies[1,-1]
     goto production
 hit2:
     attack 1, -1
-    energy -> r7
-    set-l r7, 6780 -> r0
-    goto bite2 if r0
+    mov energy -> r7
+    goto bite2 if r7 < 6780
     goto loop
 bite3:
-    set-ge r7, 6780 -> r0
-    goto full_contact if r0
+    goto full_contact if r7 >= 6780
     goto hit3 if enemies[-1,0]
     goto production
 hit3:
     attack -1, 0
-    energy -> r7
-    set-l r7, 6780 -> r0
-    goto bite3 if r0
+    mov energy -> r7
+    goto bite3 if r7 < 6780
     goto loop
 bite4:
-    set-ge r7, 6780 -> r0
-    goto full_contact if r0
+    goto full_contact if r7 >= 6780
     goto hit4 if enemies[1,0]
     goto production
 hit4:
     attack 1, 0
-    energy -> r7
-    set-l r7, 6780 -> r0
-    goto bite4 if r0
+    mov energy -> r7
+    goto bite4 if r7 < 6780
     goto loop
 bite5:
-    set-ge r7, 6780 -> r0
-    goto full_contact if r0
+    goto full_contact if r7 >= 6780
     goto hit5 if enemies[-1,1]
     goto production
 hit5:
     attack -1, 1
-    energy -> r7
-    set-l r7, 6780 -> r0
-    goto bite5 if r0
+    mov energy -> r7
+    goto bite5 if r7 < 6780
     goto loop
 bite6:
-    set-ge r7, 6780 -> r0
-    goto full_contact if r0
+    goto full_contact if r7 >= 6780
     goto hit6 if enemies[0,1]
     goto production
 hit6:
     attack 0, 1
-    energy -> r7
-    set-l r7, 6780 -> r0
-    goto bite6 if r0
+    mov energy -> r7
+    goto bite6 if r7 < 6780
     goto loop
 bite7:
-    set-ge r7, 6780 -> r0
-    goto full_contact if r0
+    goto full_contact if r7 >= 6780
     goto hit7 if enemies[1,1]
     goto production
 hit7:
     attack 1, 1
-    energy -> r7
-    set-l r7, 6780 -> r0
-    goto bite7 if r0
+    mov energy -> r7
+    goto bite7 if r7 < 6780
     goto loop
 full_contact:
     deposit 0, 0, BUFFER
@@ -168,10 +148,9 @@ full_contact:
 
 ; Allocate capital; unsuccessful attempts back off, not repeated every cycle.
 production:
-    energy -> r7
+    mov energy -> r7
     goto feed if [2]
-    set-ge r7, 4700 -> r0
-    goto choose0 if r0
+    goto choose0 if r7 >= 4700
     goto feed
 choose0:
     mov 0 -> [6]
@@ -180,7 +159,7 @@ birth:
     rand 8 -> r1
     mov 8 -> r2
 birth_scan:
-    set-ge r1, 4 -> r0
+    set r0 if r1 >= 4
     add r1, r0 -> r0
     mod r0, 3 -> r3
     div r0, 3 -> r4
@@ -188,26 +167,22 @@ birth_scan:
     sub r3, 1 -> r3
     sub r4, 1 -> r4
     goto birth_next if tags[r3,r4]
-    energy -> [5]
     goto birth0
 birth0:
-    set-g food[r3,r4], 80 -> r0
-    goto birth_next if r0
-    spawn vault, r3, r4
+    goto birth_next if food[r3,r4] > 80
+    spawn vault, r3, r4 -> r0
     goto birth_result
 birth_result:
-    energy -> r7
-    sub [5], r7 -> r0
-    set-g r0, 75 -> r0
+    mov energy -> r7
     goto born if r0
     mov BACKOFF -> [2]
     goto feed
 born:
-    set-e [6], 0 -> r0
+    set r0 if [6] == 0
     add [3], r0 -> [3]
-    set-e [6], 1 -> r0
+    set r0 if [6] == 1
     add [13], r0 -> [13]
-    set-e [6], 2 -> r0
+    set r0 if [6] == 2
     add [14], r0 -> [14]
     goto loop
 birth_next:
@@ -220,108 +195,37 @@ birth_next:
 
 ; Harvest gains before movement; never harvest when there is insufficient room.
 feed:
-    energy -> r7
-    set-l r7, 6875 -> r0
-    goto fed if r0
+    mov energy -> r7
+    goto fed if r7 < 6875
     goto navigate
 fed:
-    set-ge food[0,0], MIN_FOOD -> r0
-    goto eat if r0
+    goto eat if food[0,0] >= MIN_FOOD
     goto nearby
 eat:
     harvest
     mov 0 -> [4]
     goto loop
 nearby:
-    set-ge food[-1,-1], MIN_FOOD -> r0
-    goto food0 if r0
-next_food0:
-    set-ge food[0,-1], MIN_FOOD -> r0
-    goto food1 if r0
-next_food1:
-    set-ge food[1,-1], MIN_FOOD -> r0
-    goto food2 if r0
-next_food2:
-    set-ge food[-1,0], MIN_FOOD -> r0
-    goto food3 if r0
-next_food3:
-    set-ge food[1,0], MIN_FOOD -> r0
-    goto food4 if r0
-next_food4:
-    set-ge food[-1,1], MIN_FOOD -> r0
-    goto food5 if r0
-next_food5:
-    set-ge food[0,1], MIN_FOOD -> r0
-    goto food6 if r0
-next_food6:
-    set-ge food[1,1], MIN_FOOD -> r0
-    goto food7 if r0
+    argmax food where tags == GROUND within 1 -> r3, r4, r0
+    goto step if r0 >= MIN_FOOD
 next_food7:
-    set-ge food[0,-2], MIN_FOOD -> r0
-    goto farfood0 if r0
+    goto farfood0 if food[0,-2] >= MIN_FOOD
 next_far0:
-    set-ge food[2,0], MIN_FOOD -> r0
-    goto farfood1 if r0
+    goto farfood1 if food[2,0] >= MIN_FOOD
 next_far1:
-    set-ge food[0,2], MIN_FOOD -> r0
-    goto farfood2 if r0
+    goto farfood2 if food[0,2] >= MIN_FOOD
 next_far2:
-    set-ge food[-2,0], MIN_FOOD -> r0
-    goto farfood3 if r0
+    goto farfood3 if food[-2,0] >= MIN_FOOD
 next_far3:
-    set-ge food[-2,-2], MIN_FOOD -> r0
-    goto farfood4 if r0
+    goto farfood4 if food[-2,-2] >= MIN_FOOD
 next_far4:
-    set-ge food[2,-2], MIN_FOOD -> r0
-    goto farfood5 if r0
+    goto farfood5 if food[2,-2] >= MIN_FOOD
 next_far5:
-    set-ge food[2,2], MIN_FOOD -> r0
-    goto farfood6 if r0
+    goto farfood6 if food[2,2] >= MIN_FOOD
 next_far6:
-    set-ge food[-2,2], MIN_FOOD -> r0
-    goto farfood7 if r0
+    goto farfood7 if food[-2,2] >= MIN_FOOD
 next_far7:
     goto navigate
-food0:
-    mov -1 -> r3
-    mov -1 -> r4
-    goto next_food0 if tags[-1,-1]
-    goto step
-food1:
-    mov 0 -> r3
-    mov -1 -> r4
-    goto next_food1 if tags[0,-1]
-    goto step
-food2:
-    mov 1 -> r3
-    mov -1 -> r4
-    goto next_food2 if tags[1,-1]
-    goto step
-food3:
-    mov -1 -> r3
-    mov 0 -> r4
-    goto next_food3 if tags[-1,0]
-    goto step
-food4:
-    mov 1 -> r3
-    mov 0 -> r4
-    goto next_food4 if tags[1,0]
-    goto step
-food5:
-    mov -1 -> r3
-    mov 1 -> r4
-    goto next_food5 if tags[-1,1]
-    goto step
-food6:
-    mov 0 -> r3
-    mov 1 -> r4
-    goto next_food6 if tags[0,1]
-    goto step
-food7:
-    mov 1 -> r3
-    mov 1 -> r4
-    goto next_food7 if tags[1,1]
-    goto step
 farfood0:
     goto next_far0 if tags[0,-1]
     goto next_far0 if obstacles[0,-2]
@@ -375,13 +279,11 @@ rest:
 
 ; Persistent headings, bounded search, and legal adjacent movements.
 navigate:
-    energy -> r7
-    set-l r7, 690 -> r0
-    goto rest if r0
+    mov energy -> r7
+    goto rest if r7 < 690
 choose_dir:
     rand 12 -> r0
-    set-e r0, 0 -> r0
-    goto random_dir if r0
+    goto random_dir if r0 == 0
     mov [0] -> r3
     mov [1] -> r4
     goto random_dir if tags[r3,r4]
@@ -390,7 +292,7 @@ random_dir:
     rand 8 -> r1
     mov 8 -> r2
 walk_scan:
-    set-ge r1, 4 -> r0
+    set r0 if r1 >= 4
     add r1, r0 -> r0
     mod r0, 3 -> r3
     div r0, 3 -> r4

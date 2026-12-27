@@ -9,6 +9,9 @@ tmp=$(mktemp -d);trap 'rm -rf "$tmp"' EXIT
 cp "$tmp/game.snap" "$tmp/v1.snap"
 printf ANTSNAP1 | dd of="$tmp/v1.snap" bs=8 count=1 conv=notrunc status=none
 if ./antquery "$tmp/v1.snap" info;then exit 1;fi
+cp "$tmp/game.snap" "$tmp/v2.snap"
+printf ANTSNAP2 | dd of="$tmp/v2.snap" bs=8 count=1 conv=notrunc status=none
+if ./antquery "$tmp/v2.snap" info;then exit 1;fi
 ./ant match colonies/watchers colonies/myrmidon --maps maps/open-harvest.antmap --cycles 20 --snap "$tmp/radius.snap" --every 20 >/dev/null
 ./antquery "$tmp/radius.snap" --cycle 0 around 1 >"$tmp/radius-around"
 ./antquery "$tmp/radius.snap" --cycle 0 visible 1 >"$tmp/radius-visible"

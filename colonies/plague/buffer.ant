@@ -4,13 +4,11 @@
 .memory 0
 
 loop:
-    energy -> r0
-    set-l r0, 820 -> r1
-    goto refill if r1
+    mov energy -> r0
+    goto refill if r0 < 820
     goto loop
 refill:
-    set-ge food[0,0], MIN_FOOD -> r0
-    goto eat if r0
+    goto eat if food[0,0] >= MIN_FOOD
     goto loop
 eat:
     harvest

@@ -8,63 +8,52 @@
 loop:
     enemy-count -> r0
     goto combat if r0
-    energy -> r1
-    set-ge r1, 2950 -> r0
-    goto park if r0
-    set-g food[0, 0], 8 -> r0
-    goto eat if r0
+    mov energy -> r1
+    goto park if r1 >= 2950
+    goto eat if food[0, 0] > 8
     mov 8 -> r1
     mov 4 -> r3
     goto next0 if tags[-1, -1]
-    set-le food[-1, -1], r1 -> r0
-    goto next0 if r0
+    goto next0 if food[-1, -1] <= r1
     mov food[-1, -1] -> r1
     mov 0 -> r3
 next0:
     goto next1 if tags[0, -1]
-    set-le food[0, -1], r1 -> r0
-    goto next1 if r0
+    goto next1 if food[0, -1] <= r1
     mov food[0, -1] -> r1
     mov 1 -> r3
 next1:
     goto next2 if tags[1, -1]
-    set-le food[1, -1], r1 -> r0
-    goto next2 if r0
+    goto next2 if food[1, -1] <= r1
     mov food[1, -1] -> r1
     mov 2 -> r3
 next2:
     goto next3 if tags[-1, 0]
-    set-le food[-1, 0], r1 -> r0
-    goto next3 if r0
+    goto next3 if food[-1, 0] <= r1
     mov food[-1, 0] -> r1
     mov 3 -> r3
 next3:
     goto next5 if tags[1, 0]
-    set-le food[1, 0], r1 -> r0
-    goto next5 if r0
+    goto next5 if food[1, 0] <= r1
     mov food[1, 0] -> r1
     mov 5 -> r3
 next5:
     goto next6 if tags[-1, 1]
-    set-le food[-1, 1], r1 -> r0
-    goto next6 if r0
+    goto next6 if food[-1, 1] <= r1
     mov food[-1, 1] -> r1
     mov 6 -> r3
 next6:
     goto next7 if tags[0, 1]
-    set-le food[0, 1], r1 -> r0
-    goto next7 if r0
+    goto next7 if food[0, 1] <= r1
     mov food[0, 1] -> r1
     mov 7 -> r3
 next7:
     goto next8 if tags[1, 1]
-    set-le food[1, 1], r1 -> r0
-    goto next8 if r0
+    goto next8 if food[1, 1] <= r1
     mov food[1, 1] -> r1
     mov 8 -> r3
 next8:
-    set-e r3, 4 -> r0
-    goto park if r0
+    goto park if r3 == 4
     mod r3, 3 -> [0]
     sub [0], 1 -> [0]
     div r3, 3 -> [1]
@@ -82,68 +71,52 @@ park:
 
 ; Select an adjacent enemy, then pressure it with two attacks per observation.
 combat:
-    set-e tags[-1, -1], ENEMY -> r0
-    goto hit0 if r0
-    set-e tags[0, -1], ENEMY -> r0
-    goto hit1 if r0
-    set-e tags[1, -1], ENEMY -> r0
-    goto hit2 if r0
-    set-e tags[-1, 0], ENEMY -> r0
-    goto hit3 if r0
-    set-e tags[1, 0], ENEMY -> r0
-    goto hit5 if r0
-    set-e tags[-1, 1], ENEMY -> r0
-    goto hit6 if r0
-    set-e tags[0, 1], ENEMY -> r0
-    goto hit7 if r0
-    set-e tags[1, 1], ENEMY -> r0
-    goto hit8 if r0
+    goto hit0 if tags[-1, -1] == ENEMY
+    goto hit1 if tags[0, -1] == ENEMY
+    goto hit2 if tags[1, -1] == ENEMY
+    goto hit3 if tags[-1, 0] == ENEMY
+    goto hit5 if tags[1, 0] == ENEMY
+    goto hit6 if tags[-1, 1] == ENEMY
+    goto hit7 if tags[0, 1] == ENEMY
+    goto hit8 if tags[1, 1] == ENEMY
     goto loop
 hit0:
     attack -1, -1
     attack -1, -1
-    set-e tags[-1, -1], ENEMY -> r0
-    goto hit0 if r0
+    goto hit0 if tags[-1, -1] == ENEMY
     goto loop
 hit1:
     attack 0, -1
     attack 0, -1
-    set-e tags[0, -1], ENEMY -> r0
-    goto hit1 if r0
+    goto hit1 if tags[0, -1] == ENEMY
     goto loop
 hit2:
     attack 1, -1
     attack 1, -1
-    set-e tags[1, -1], ENEMY -> r0
-    goto hit2 if r0
+    goto hit2 if tags[1, -1] == ENEMY
     goto loop
 hit3:
     attack -1, 0
     attack -1, 0
-    set-e tags[-1, 0], ENEMY -> r0
-    goto hit3 if r0
+    goto hit3 if tags[-1, 0] == ENEMY
     goto loop
 hit5:
     attack 1, 0
     attack 1, 0
-    set-e tags[1, 0], ENEMY -> r0
-    goto hit5 if r0
+    goto hit5 if tags[1, 0] == ENEMY
     goto loop
 hit6:
     attack -1, 1
     attack -1, 1
-    set-e tags[-1, 1], ENEMY -> r0
-    goto hit6 if r0
+    goto hit6 if tags[-1, 1] == ENEMY
     goto loop
 hit7:
     attack 0, 1
     attack 0, 1
-    set-e tags[0, 1], ENEMY -> r0
-    goto hit7 if r0
+    goto hit7 if tags[0, 1] == ENEMY
     goto loop
 hit8:
     attack 1, 1
     attack 1, 1
-    set-e tags[1, 1], ENEMY -> r0
-    goto hit8 if r0
+    goto hit8 if tags[1, 1] == ENEMY
     goto loop

@@ -7,78 +7,57 @@
     mov 0 -> r3
     mov ENEMY -> r2
 loop:
-    energy -> r1
-    set-g r4, r1 -> r0
-    goto hungry if r0
+    mov energy -> r1
+    goto hungry if r4 > r1
     goto combat
 hungry:
-    set-ge food[0, 0], 6 -> r0
-    goto eat if r0
+    goto eat if food[0, 0] >= 6
     goto combat
 eat:
     harvest
-    energy -> r1
-    set-g r4, r1 -> r0
-    goto more if r0
+    mov energy -> r1
+    goto more if r4 > r1
     goto combat
 more:
-    set-ge food[0, 0], 6 -> r0
-    goto eat if r0
+    goto eat if food[0, 0] >= 6
 combat:
-    set-e tags[-1, -1], r2 -> r0
-    goto pressure_top-left if r0
-    set-e tags[0, -1], r2 -> r0
-    goto pressure_top if r0
-    set-e tags[1, -1], r2 -> r0
-    goto pressure_top-right if r0
-    set-e tags[-1, 0], r2 -> r0
-    goto pressure_left if r0
-    set-e tags[1, 0], r2 -> r0
-    goto pressure_right if r0
-    set-e tags[-1, 1], r2 -> r0
-    goto pressure_bottom-left if r0
-    set-e tags[0, 1], r2 -> r0
-    goto pressure_bottom if r0
-    set-e tags[1, 1], r2 -> r0
-    goto pressure_bottom-right if r0
+    goto pressure_top-left if tags[-1, -1] == r2
+    goto pressure_top if tags[0, -1] == r2
+    goto pressure_top-right if tags[1, -1] == r2
+    goto pressure_left if tags[-1, 0] == r2
+    goto pressure_right if tags[1, 0] == r2
+    goto pressure_bottom-left if tags[-1, 1] == r2
+    goto pressure_bottom if tags[0, 1] == r2
+    goto pressure_bottom-right if tags[1, 1] == r2
 aid_or_seek:
-    energy -> r1
-    set-g r1, 1091 -> r0
-    goto recruit_scan if r0
+    mov energy -> r1
+    goto recruit_scan if r1 > 1091
     goto recruit_done
 recruit_scan:
     mov 350 -> r0
     goto recruit_next0 if tags[-1, -1]
-    set-g food[-1, -1], r0 -> r1
-    goto recruit_0 if r1
+    goto recruit_0 if food[-1, -1] > r0
 recruit_next0:
     goto recruit_next1 if tags[0, -1]
-    set-g food[0, -1], r0 -> r1
-    goto recruit_1 if r1
+    goto recruit_1 if food[0, -1] > r0
 recruit_next1:
     goto recruit_next2 if tags[1, -1]
-    set-g food[1, -1], r0 -> r1
-    goto recruit_2 if r1
+    goto recruit_2 if food[1, -1] > r0
 recruit_next2:
     goto recruit_next3 if tags[-1, 0]
-    set-g food[-1, 0], r0 -> r1
-    goto recruit_3 if r1
+    goto recruit_3 if food[-1, 0] > r0
 recruit_next3:
     goto recruit_next4 if tags[1, 0]
-    set-g food[1, 0], r0 -> r1
-    goto recruit_4 if r1
+    goto recruit_4 if food[1, 0] > r0
 recruit_next4:
     goto recruit_next5 if tags[-1, 1]
-    set-g food[-1, 1], r0 -> r1
-    goto recruit_5 if r1
+    goto recruit_5 if food[-1, 1] > r0
 recruit_next5:
     goto recruit_next6 if tags[0, 1]
-    set-g food[0, 1], r0 -> r1
-    goto recruit_6 if r1
+    goto recruit_6 if food[0, 1] > r0
 recruit_next6:
     goto recruit_next7 if tags[1, 1]
-    set-g food[1, 1], r0 -> r1
-    goto recruit_7 if r1
+    goto recruit_7 if food[1, 1] > r0
 recruit_next7:
     goto recruit_done
 recruit_0:
@@ -107,193 +86,162 @@ recruit_7:
     goto seek
 recruit_done:
     recv -> r0, r1, r5
-    set-e r5, 16384 -> r6
-    goto priority_coords if r6
-    set-ne r5, 32768 -> r6
-    goto priority_done if r6
+    goto priority_coords if r5 == 16384
+    goto priority_done if r5 != 32768
 priority_coords:
     mul r1, 128 -> r1
     add r0, r1 -> r6
-    energy -> r0
-    set-g r0, 679 -> r0
-    goto priority_check if r0
+    mov energy -> r0
+    goto priority_check if r0 > 679
     goto priority_done
 priority_check:
-    position -> r0, r1
+    mov pos-x -> r0
+    mov pos-y -> r1
     mul r1, 128 -> r1
     add r0, r1 -> r1
     sub r6, r1 -> r6
     sub r6, -129 -> r0
     goto priority_next0 if r0
-    set-ne tags[-1, -1], 1 -> r0
-    goto priority_done if r0
+    goto priority_done if tags[-1, -1] != 1
     deposit -1, -1, 350
     goto seek
 priority_next0:
     sub r6, -128 -> r0
     goto priority_next1 if r0
-    set-ne tags[0, -1], 1 -> r0
-    goto priority_done if r0
+    goto priority_done if tags[0, -1] != 1
     deposit 0, -1, 350
     goto seek
 priority_next1:
     sub r6, -127 -> r0
     goto priority_next2 if r0
-    set-ne tags[1, -1], 1 -> r0
-    goto priority_done if r0
+    goto priority_done if tags[1, -1] != 1
     deposit 1, -1, 350
     goto seek
 priority_next2:
     sub r6, -1 -> r0
     goto priority_next3 if r0
-    set-ne tags[-1, 0], 1 -> r0
-    goto priority_done if r0
+    goto priority_done if tags[-1, 0] != 1
     deposit -1, 0, 350
     goto seek
 priority_next3:
     sub r6, 1 -> r0
     goto priority_next4 if r0
-    set-ne tags[1, 0], 1 -> r0
-    goto priority_done if r0
+    goto priority_done if tags[1, 0] != 1
     deposit 1, 0, 350
     goto seek
 priority_next4:
     sub r6, 127 -> r0
     goto priority_next5 if r0
-    set-ne tags[-1, 1], 1 -> r0
-    goto priority_done if r0
+    goto priority_done if tags[-1, 1] != 1
     deposit -1, 1, 350
     goto seek
 priority_next5:
     sub r6, 128 -> r0
     goto priority_next6 if r0
-    set-ne tags[0, 1], 1 -> r0
-    goto priority_done if r0
+    goto priority_done if tags[0, 1] != 1
     deposit 0, 1, 350
     goto seek
 priority_next6:
     sub r6, 129 -> r0
     goto priority_next7 if r0
-    set-ne tags[1, 1], 1 -> r0
-    goto priority_done if r0
+    goto priority_done if tags[1, 1] != 1
     deposit 1, 1, 350
     goto seek
 priority_next7:
 priority_done:
-    energy -> r1
-    set-g r1, 897 -> r0
-    goto share if r0
+    mov energy -> r1
+    goto share if r1 > 897
     goto seek
 share:
     goto donate_scan if food[0, 0]
     goto seek
 donate_scan:
     mov 120 -> r1
-    set-ne tags[-1, -1], 1 -> r0
-    goto aid_next0 if r0
+    goto aid_next0 if tags[-1, -1] != 1
     deposit -1, -1, r1
     goto seek
 aid_next0:
-    set-ne tags[0, -1], 1 -> r0
-    goto aid_next1 if r0
+    goto aid_next1 if tags[0, -1] != 1
     deposit 0, -1, r1
     goto seek
 aid_next1:
-    set-ne tags[1, -1], 1 -> r0
-    goto aid_next2 if r0
+    goto aid_next2 if tags[1, -1] != 1
     deposit 1, -1, r1
     goto seek
 aid_next2:
-    set-ne tags[-1, 0], 1 -> r0
-    goto aid_next3 if r0
+    goto aid_next3 if tags[-1, 0] != 1
     deposit -1, 0, r1
     goto seek
 aid_next3:
-    set-ne tags[1, 0], 1 -> r0
-    goto aid_next4 if r0
+    goto aid_next4 if tags[1, 0] != 1
     deposit 1, 0, r1
     goto seek
 aid_next4:
-    set-ne tags[-1, 1], 1 -> r0
-    goto aid_next5 if r0
+    goto aid_next5 if tags[-1, 1] != 1
     deposit -1, 1, r1
     goto seek
 aid_next5:
-    set-ne tags[0, 1], 1 -> r0
-    goto aid_next6 if r0
+    goto aid_next6 if tags[0, 1] != 1
     deposit 0, 1, r1
     goto seek
 aid_next6:
-    set-ne tags[1, 1], 1 -> r0
-    goto aid_next7 if r0
+    goto aid_next7 if tags[1, 1] != 1
     deposit 1, 1, r1
     goto seek
 aid_next7:
 seek:
-    energy -> r1
-    set-g r4, r1 -> r0
-    goto food_scan if r0
+    mov energy -> r1
+    goto food_scan if r4 > r1
     goto food_scan
 food_scan:
     mov 12 -> r1
     mov 4 -> r5
     goto best_next0 if tags[-1, -1]
-    set-le food[-1, -1], r1 -> r0
-    goto best_next0 if r0
+    goto best_next0 if food[-1, -1] <= r1
     mov food[-1, -1] -> r1
     mov 0 -> r5
 best_next0:
     goto best_next1 if tags[0, -1]
-    set-le food[0, -1], r1 -> r0
-    goto best_next1 if r0
+    goto best_next1 if food[0, -1] <= r1
     mov food[0, -1] -> r1
     mov 1 -> r5
 best_next1:
     goto best_next2 if tags[1, -1]
-    set-le food[1, -1], r1 -> r0
-    goto best_next2 if r0
+    goto best_next2 if food[1, -1] <= r1
     mov food[1, -1] -> r1
     mov 2 -> r5
 best_next2:
     goto best_next3 if tags[-1, 0]
-    set-le food[-1, 0], r1 -> r0
-    goto best_next3 if r0
+    goto best_next3 if food[-1, 0] <= r1
     mov food[-1, 0] -> r1
     mov 3 -> r5
 best_next3:
     goto best_next4 if tags[1, 0]
-    set-le food[1, 0], r1 -> r0
-    goto best_next4 if r0
+    goto best_next4 if food[1, 0] <= r1
     mov food[1, 0] -> r1
     mov 5 -> r5
 best_next4:
     goto best_next5 if tags[-1, 1]
-    set-le food[-1, 1], r1 -> r0
-    goto best_next5 if r0
+    goto best_next5 if food[-1, 1] <= r1
     mov food[-1, 1] -> r1
     mov 6 -> r5
 best_next5:
     goto best_next6 if tags[0, 1]
-    set-le food[0, 1], r1 -> r0
-    goto best_next6 if r0
+    goto best_next6 if food[0, 1] <= r1
     mov food[0, 1] -> r1
     mov 7 -> r5
 best_next6:
     goto best_next7 if tags[1, 1]
-    set-le food[1, 1], r1 -> r0
-    goto best_next7 if r0
+    goto best_next7 if food[1, 1] <= r1
     mov food[1, 1] -> r1
     mov 8 -> r5
 best_next7:
-    set-ne r5, 4 -> r0
-    goto best_move if r0
+    goto best_move if r5 != 4
 food_next7:
     read -> r0
     mov 100 -> r1
-    set-g r1, r0 -> r5
-    goto roam if r5
-    set-g r0, 108 -> r5
-    goto roam if r5
+    goto roam if r1 > r0
+    goto roam if r0 > 108
     sub r0, r1 -> r5
     floor r5 -> r5
     mod r5, 3 -> [16]
@@ -314,12 +262,13 @@ best_move:
     goto loop
 fast_roam:
     rand 8 -> r5
-    set-ge r5, 4 -> r0
+    set r0 if r5 >= 4
     add r5, r0 -> r5
 fast_stride:
     goto nav_fast
 roam:
-    position -> r0, r1
+    mov pos-x -> r0
+    mov pos-y -> r1
     mul r1, 128 -> r1
     add r0, r1 -> r1
     add r1, 1 -> r1
@@ -333,7 +282,7 @@ remembered:
     goto decode if r5
 random:
     rand 8 -> r5
-    set-ge r5, 4 -> r0
+    set r0 if r5 >= 4
     add r5, r0 -> r5
 heading:
     add r5, 1 -> r5
@@ -346,40 +295,32 @@ stride:
 nav_fast:
     mov 48 -> r4
 nav_start:
-    energy -> r0
-    set-le r0, 18 -> r0
-    goto nav_done if r0
-    energy -> r0
+    mov energy -> r0
+    goto nav_done if r0 <= 18
+    mov energy -> r0
     sub r0, 17 -> r0
     div r0, 2 -> r0
     floor r0 -> r0
     clamp r0, 1, r4 -> r4
-    set-ge r5, 5 -> r0
-    goto nav_dispatch_5 if r0
-    set-ge r5, 2 -> r0
-    goto nav_dispatch_2 if r0
-    set-ge r5, 1 -> r0
-    goto nav_dispatch_1 if r0
+    goto nav_dispatch_5 if r5 >= 5
+    goto nav_dispatch_2 if r5 >= 2
+    goto nav_dispatch_1 if r5 >= 1
     goto nav_0
 nav_dispatch_1:
     goto nav_1
 nav_dispatch_2:
-    set-ge r5, 3 -> r0
-    goto nav_dispatch_3 if r0
+    goto nav_dispatch_3 if r5 >= 3
     goto nav_2
 nav_dispatch_3:
     goto nav_3
 nav_dispatch_5:
-    set-ge r5, 7 -> r0
-    goto nav_dispatch_7 if r0
-    set-ge r5, 6 -> r0
-    goto nav_dispatch_6 if r0
+    goto nav_dispatch_7 if r5 >= 7
+    goto nav_dispatch_6 if r5 >= 6
     goto nav_5
 nav_dispatch_6:
     goto nav_6
 nav_dispatch_7:
-    set-ge r5, 8 -> r0
-    goto nav_dispatch_8 if r0
+    goto nav_dispatch_8 if r5 >= 8
     goto nav_7
 nav_dispatch_8:
     goto nav_8
@@ -448,41 +389,33 @@ fight:
     goto combat
 pressure_top-left:
     attack -1, -1
-    set-e tags[-1, -1], r2 -> r0
-    goto pressure_top-left if r0
+    goto pressure_top-left if tags[-1, -1] == r2
     goto loop
 pressure_top:
     attack 0, -1
-    set-e tags[0, -1], r2 -> r0
-    goto pressure_top if r0
+    goto pressure_top if tags[0, -1] == r2
     goto loop
 pressure_top-right:
     attack 1, -1
-    set-e tags[1, -1], r2 -> r0
-    goto pressure_top-right if r0
+    goto pressure_top-right if tags[1, -1] == r2
     goto loop
 pressure_right:
     attack 1, 0
-    set-e tags[1, 0], r2 -> r0
-    goto pressure_right if r0
+    goto pressure_right if tags[1, 0] == r2
     goto loop
 pressure_bottom-right:
     attack 1, 1
-    set-e tags[1, 1], r2 -> r0
-    goto pressure_bottom-right if r0
+    goto pressure_bottom-right if tags[1, 1] == r2
     goto loop
 pressure_bottom:
     attack 0, 1
-    set-e tags[0, 1], r2 -> r0
-    goto pressure_bottom if r0
+    goto pressure_bottom if tags[0, 1] == r2
     goto loop
 pressure_bottom-left:
     attack -1, 1
-    set-e tags[-1, 1], r2 -> r0
-    goto pressure_bottom-left if r0
+    goto pressure_bottom-left if tags[-1, 1] == r2
     goto loop
 pressure_left:
     attack -1, 0
-    set-e tags[-1, 0], r2 -> r0
-    goto pressure_left if r0
+    goto pressure_left if tags[-1, 0] == r2
     goto loop

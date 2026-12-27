@@ -4,11 +4,9 @@
 .memory 0
 .radius 0
 loop:
-    energy -> r0
-    set-ge r0, 2990 -> r0
-    goto loop if r0
-    set-g food[0, 0], 5 -> r0
-    goto eat if r0
+    mov energy -> r0
+    goto loop if r0 >= 2990
+    goto eat if food[0, 0] > 5
     goto loop
 eat:
     harvest

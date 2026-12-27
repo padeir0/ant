@@ -5,21 +5,18 @@
 loop:
     enemy-count -> r0
     goto defend if r0
-    energy -> r1
-    set-l r1, 1150 -> r0
-    goto eat if r0
+    mov energy -> r1
+    goto eat if r1 < 1150
     goto loop
 eat:
-    set-ge food[0,0], MIN_FOOD -> r0
-    goto harvest_now if r0
+    goto harvest_now if food[0,0] >= MIN_FOOD
     goto loop
 harvest_now:
     harvest
     goto loop
 defend:
-    energy -> r1
-    set-ge r1, 1150 -> r0
-    goto loop if r0
+    mov energy -> r1
+    goto loop if r1 >= 1150
     goto fight0 if enemies[0,-1]
     goto fight1 if enemies[1,0]
     goto fight2 if enemies[0,1]

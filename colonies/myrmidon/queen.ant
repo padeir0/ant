@@ -4,7 +4,7 @@
 .radius 1
 ; [0] heading, [1] dry steps, [2] reserved, [3] birth backoff, [4] rest counter, [5..35] visit cache.
     rand 8 -> r4
-    set-ge r4, 4 -> r0
+    set r0 if r4 >= 4
     add r4, r0 -> [0]
     mov 4 -> [2]
 
@@ -12,15 +12,13 @@
 loop:
     enemy-count -> r0
     goto combat if r0
-    energy -> r1
-    set-l r1, 15295 -> r0
-    goto harvest_test if r0
+    mov energy -> r1
+    goto harvest_test if r1 < 15295
     goto hatch_test
 
 ; Skip harvests whose net gain is too small.
 harvest_test:
-    set-g food[0, 0], 8 -> r0
-    goto eat if r0
+    goto eat if food[0, 0] > 8
     goto hatch_test
 eat:
     harvest
@@ -36,15 +34,13 @@ hatch_wait:
     sub [3], 1 -> [3]
     goto choose
 hatch_ready:
-    set-ge r1, 8500 -> r0
-    goto birth_ready if r0
+    goto birth_ready if r1 >= 8500
     goto choose
 
 ; Reproduce only when the local patch can help refuel the parent.
 birth_ready:
     total-energy -> r0
-    set-g r0, 120 -> r0
-    goto birth_scan if r0
+    goto birth_scan if r0 > 120
     goto choose
 
 ; Place mobile colonists on the richest available neighbouring tile.
@@ -52,66 +48,56 @@ birth_scan:
     mov -1 -> r2
     mov 4 -> r3
     goto birth_next0 if tags[-1, -1]
-    set-le food[-1, -1], r2 -> r0
-    goto birth_next0 if r0
+    goto birth_next0 if food[-1, -1] <= r2
     mov food[-1, -1] -> r2
     mov 0 -> r3
 birth_next0:
     goto birth_next1 if tags[0, -1]
-    set-le food[0, -1], r2 -> r0
-    goto birth_next1 if r0
+    goto birth_next1 if food[0, -1] <= r2
     mov food[0, -1] -> r2
     mov 1 -> r3
 birth_next1:
     goto birth_next2 if tags[1, -1]
-    set-le food[1, -1], r2 -> r0
-    goto birth_next2 if r0
+    goto birth_next2 if food[1, -1] <= r2
     mov food[1, -1] -> r2
     mov 2 -> r3
 birth_next2:
     goto birth_next3 if tags[-1, 0]
-    set-le food[-1, 0], r2 -> r0
-    goto birth_next3 if r0
+    goto birth_next3 if food[-1, 0] <= r2
     mov food[-1, 0] -> r2
     mov 3 -> r3
 birth_next3:
     goto birth_next5 if tags[1, 0]
-    set-le food[1, 0], r2 -> r0
-    goto birth_next5 if r0
+    goto birth_next5 if food[1, 0] <= r2
     mov food[1, 0] -> r2
     mov 5 -> r3
 birth_next5:
     goto birth_next6 if tags[-1, 1]
-    set-le food[-1, 1], r2 -> r0
-    goto birth_next6 if r0
+    goto birth_next6 if food[-1, 1] <= r2
     mov food[-1, 1] -> r2
     mov 6 -> r3
 birth_next6:
     goto birth_next7 if tags[0, 1]
-    set-le food[0, 1], r2 -> r0
-    goto birth_next7 if r0
+    goto birth_next7 if food[0, 1] <= r2
     mov food[0, 1] -> r2
     mov 7 -> r3
 birth_next7:
     goto birth_next8 if tags[1, 1]
-    set-le food[1, 1], r2 -> r0
-    goto birth_next8 if r0
+    goto birth_next8 if food[1, 1] <= r2
     mov food[1, 1] -> r2
     mov 8 -> r3
 birth_next8:
-    set-e r3, 4 -> r0
-    goto choose if r0
-    energy -> r1
+    goto choose if r3 == 4
+    mov energy -> r1
     mod r3, 3 -> [36]
     sub [36], 1 -> [36]
     div r3, 3 -> [37]
     floor [37] -> [37]
     sub [37], 1 -> [37]
     spawn colonist, [36], [37]
-    energy -> r0
+    mov energy -> r0
     sub r1, r0 -> r0
-    set-l r0, 3000 -> r0
-    goto hatch_fail if r0
+    goto hatch_fail if r0 < 3000
     goto choose
 hatch_fail:
     mov 20 -> [3]
@@ -119,9 +105,8 @@ hatch_fail:
 
 ; Refresh energy after a possible birth before choosing a food tile.
 choose:
-    energy -> r1
-    set-l r1, 15290 -> r0
-    goto food_scan if r0
+    mov energy -> r1
+    goto food_scan if r1 < 15290
     goto roam
 
 ; Find the highest-energy unoccupied neighbour.
@@ -129,67 +114,55 @@ food_scan:
     mov 8 -> r2
     mov 4 -> r3
     goto food_next0 if tags[-1, -1]
-    set-le food[-1, -1], r2 -> r0
-    goto food_next0 if r0
+    goto food_next0 if food[-1, -1] <= r2
     mov food[-1, -1] -> r2
     mov 0 -> r3
 food_next0:
     goto food_next1 if tags[0, -1]
-    set-le food[0, -1], r2 -> r0
-    goto food_next1 if r0
+    goto food_next1 if food[0, -1] <= r2
     mov food[0, -1] -> r2
     mov 1 -> r3
 food_next1:
     goto food_next2 if tags[1, -1]
-    set-le food[1, -1], r2 -> r0
-    goto food_next2 if r0
+    goto food_next2 if food[1, -1] <= r2
     mov food[1, -1] -> r2
     mov 2 -> r3
 food_next2:
     goto food_next3 if tags[-1, 0]
-    set-le food[-1, 0], r2 -> r0
-    goto food_next3 if r0
+    goto food_next3 if food[-1, 0] <= r2
     mov food[-1, 0] -> r2
     mov 3 -> r3
 food_next3:
     goto food_next5 if tags[1, 0]
-    set-le food[1, 0], r2 -> r0
-    goto food_next5 if r0
+    goto food_next5 if food[1, 0] <= r2
     mov food[1, 0] -> r2
     mov 5 -> r3
 food_next5:
     goto food_next6 if tags[-1, 1]
-    set-le food[-1, 1], r2 -> r0
-    goto food_next6 if r0
+    goto food_next6 if food[-1, 1] <= r2
     mov food[-1, 1] -> r2
     mov 6 -> r3
 food_next6:
     goto food_next7 if tags[0, 1]
-    set-le food[0, 1], r2 -> r0
-    goto food_next7 if r0
+    goto food_next7 if food[0, 1] <= r2
     mov food[0, 1] -> r2
     mov 7 -> r3
 food_next7:
     goto food_next8 if tags[1, 1]
-    set-le food[1, 1], r2 -> r0
-    goto food_next8 if r0
+    goto food_next8 if food[1, 1] <= r2
     mov food[1, 1] -> r2
     mov 8 -> r3
 food_next8:
-    set-e r3, 4 -> r0
-    goto roam if r0
+    goto roam if r3 == 4
     goto step
 
 ; Limit consecutive dry steps and protect a minimum energy reserve.
 roam:
-    set-ge [1], 70 -> r0
-    goto rest if r0
-    energy -> r1
-    set-l r1, 1600 -> r0
-    goto rest if r0
+    goto rest if [1] >= 70
+    mov energy -> r1
+    goto rest if r1 < 1600
     obstacle-count -> r0
-    set-ge r0, 3 -> r0
-    goto check_dig if r0
+    goto check_dig if r0 >= 3
     goto navigation
 
 ; Occasionally open sand barriers in constrained terrain; do not cover food.
@@ -197,7 +170,7 @@ check_dig:
     mod [1], 3 -> r0
     goto navigation if r0
     rand 8 -> r3
-    set-ge r3, 4 -> r0
+    set r0 if r3 >= 4
     add r3, r0 -> r3
     mov 0 -> r6
 sand_scan:
@@ -206,19 +179,17 @@ sand_scan:
     div r3, 3 -> [37]
     floor [37] -> [37]
     sub [37], 1 -> [37]
-    set-e tags[[36], [37]], SAND -> r0
-    goto sand_dest if r0
+    goto sand_dest if tags[[36], [37]] == SAND
     add r3, 1 -> r3
     mod r3, 9 -> r3
     add r6, 1 -> r6
-    set-l r6, 9 -> r0
-    goto sand_scan if r0
+    goto sand_scan if r6 < 9
     goto navigation
 
 ; Select a free low-energy destination for the sand, then enter its old tile.
 sand_dest:
     rand 8 -> r4
-    set-ge r4, 4 -> r0
+    set r0 if r4 >= 4
     add r4, r0 -> r4
     mov 0 -> r6
 sand_dest_loop:
@@ -233,8 +204,7 @@ sand_dest_loop:
     div r4, 3 -> [37]
     floor [37] -> [37]
     sub [37], 1 -> [37]
-    set-g food[[36], [37]], 10 -> r0
-    goto sd_next if r0
+    goto sd_next if food[[36], [37]] > 10
     mod r3, 3 -> [36]
     sub [36], 1 -> [36]
     div r3, 3 -> [37]
@@ -258,15 +228,13 @@ sd_next:
     add r4, 1 -> r4
     mod r4, 9 -> r4
     add r6, 1 -> r6
-    set-l r6, 9 -> r0
-    goto sand_dest_loop if r0
+    goto sand_dest_loop if r6 < 9
 
 ; Prefer a persistent heading; occasionally search for an unvisited tile.
 navigation:
     mov [0] -> r3
     rand 5 -> r0
-    set-e r0, 0 -> r0
-    goto novelty if r0
+    goto novelty if r0 == 0
     mod r3, 3 -> [36]
     sub [36], 1 -> [36]
     div r3, 3 -> [37]
@@ -277,7 +245,8 @@ navigation:
 
 ; Coordinates are encoded as 1+x+137*y; cache 31 entries by modular hash.
 novelty:
-    position -> r5, r7
+    mov pos-x -> r5
+    mov pos-y -> r7
     mul r7, 137 -> r7
     add r5, r7 -> r5
     add r5, 1 -> r5
@@ -285,7 +254,7 @@ novelty:
     add r7, 5 -> r7
     mov r5 -> [r7]
     rand 8 -> r3
-    set-ge r3, 4 -> r0
+    set r0 if r3 >= 4
     add r3, r0 -> r3
     mov 0 -> r6
     mov 4 -> r4
@@ -309,18 +278,15 @@ search:
     add r7, r5 -> r7
     mod r7, 31 -> r0
     add r0, 5 -> r0
-    set-ne [r0], r7 -> r0
-    goto record_heading if r0
+    goto record_heading if [r0] != r7
     mov r3 -> r4
 advance:
     add r3, 1 -> r3
     mod r3, 9 -> r3
     add r6, 1 -> r6
-    set-l r6, 9 -> r0
-    goto search if r0
+    goto search if r6 < 9
     mov r4 -> r3
-    set-e r3, 4 -> r0
-    goto rest if r0
+    goto rest if r3 == 4
 record_heading:
     mov r3 -> [0]
     goto step
@@ -337,8 +303,7 @@ step:
 ; Idle without paying action fees; periodically allow five exploration steps.
 rest:
     add [4], 1 -> [4]
-    set-ge [4], 100 -> r0
-    goto restart if r0
+    goto restart if [4] >= 100
     goto loop
 restart:
     mov 0 -> [4]
@@ -347,68 +312,52 @@ restart:
 
 ; Select an adjacent enemy, then pressure it with two attacks per observation.
 combat:
-    set-e tags[-1, -1], ENEMY -> r0
-    goto fight0 if r0
-    set-e tags[0, -1], ENEMY -> r0
-    goto fight1 if r0
-    set-e tags[1, -1], ENEMY -> r0
-    goto fight2 if r0
-    set-e tags[-1, 0], ENEMY -> r0
-    goto fight3 if r0
-    set-e tags[1, 0], ENEMY -> r0
-    goto fight5 if r0
-    set-e tags[-1, 1], ENEMY -> r0
-    goto fight6 if r0
-    set-e tags[0, 1], ENEMY -> r0
-    goto fight7 if r0
-    set-e tags[1, 1], ENEMY -> r0
-    goto fight8 if r0
+    goto fight0 if tags[-1, -1] == ENEMY
+    goto fight1 if tags[0, -1] == ENEMY
+    goto fight2 if tags[1, -1] == ENEMY
+    goto fight3 if tags[-1, 0] == ENEMY
+    goto fight5 if tags[1, 0] == ENEMY
+    goto fight6 if tags[-1, 1] == ENEMY
+    goto fight7 if tags[0, 1] == ENEMY
+    goto fight8 if tags[1, 1] == ENEMY
     goto loop
 fight0:
     attack -1, -1
     attack -1, -1
-    set-e tags[-1, -1], ENEMY -> r0
-    goto fight0 if r0
+    goto fight0 if tags[-1, -1] == ENEMY
     goto loop
 fight1:
     attack 0, -1
     attack 0, -1
-    set-e tags[0, -1], ENEMY -> r0
-    goto fight1 if r0
+    goto fight1 if tags[0, -1] == ENEMY
     goto loop
 fight2:
     attack 1, -1
     attack 1, -1
-    set-e tags[1, -1], ENEMY -> r0
-    goto fight2 if r0
+    goto fight2 if tags[1, -1] == ENEMY
     goto loop
 fight3:
     attack -1, 0
     attack -1, 0
-    set-e tags[-1, 0], ENEMY -> r0
-    goto fight3 if r0
+    goto fight3 if tags[-1, 0] == ENEMY
     goto loop
 fight5:
     attack 1, 0
     attack 1, 0
-    set-e tags[1, 0], ENEMY -> r0
-    goto fight5 if r0
+    goto fight5 if tags[1, 0] == ENEMY
     goto loop
 fight6:
     attack -1, 1
     attack -1, 1
-    set-e tags[-1, 1], ENEMY -> r0
-    goto fight6 if r0
+    goto fight6 if tags[-1, 1] == ENEMY
     goto loop
 fight7:
     attack 0, 1
     attack 0, 1
-    set-e tags[0, 1], ENEMY -> r0
-    goto fight7 if r0
+    goto fight7 if tags[0, 1] == ENEMY
     goto loop
 fight8:
     attack 1, 1
     attack 1, 1
-    set-e tags[1, 1], ENEMY -> r0
-    goto fight8 if r0
+    goto fight8 if tags[1, 1] == ENEMY
     goto loop

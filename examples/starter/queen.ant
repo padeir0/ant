@@ -4,24 +4,12 @@
 .radius 1
 loop:
     harvest
-    energy -> r0
-    set-g r0, 4000 -> r1
-    goto hatch if r1
+    goto hatch if energy > 4000
     goto roam
 hatch:
-    rand 9 -> r2
-    mod r2, 3 -> [0]
-    sub [0], 1 -> [0]
-    div r2, 3 -> [1]
-    floor [1] -> [1]
-    sub [1], 1 -> [1]
+    rand-dir -> [0], [1]
     spawn worker, [0], [1]
 roam:
-    rand 9 -> r2
-    mod r2, 3 -> [0]
-    sub [0], 1 -> [0]
-    div r2, 3 -> [1]
-    floor [1] -> [1]
-    sub [1], 1 -> [1]
+    rand-dir -> [0], [1]
     move [0], [1]
     goto loop

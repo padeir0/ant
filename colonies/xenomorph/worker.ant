@@ -10,39 +10,35 @@
 ; [9] prior energy, [10:11] previous absolute position.
 ; r3:r4 is the selected legal step or adjacent target.
 loop:
-    energy -> r7
-    set-g [4], 0 -> r0
+    mov energy -> r7
+    set r0 if [4] > 0
     sub [4], r0 -> [4]
     mov 0 -> [7]
     enemy-count -> r0
     goto contact if r0
 peace:
-    set-l r7, FULL -> r0
-    goto refill if r0
+    goto refill if r7 < FULL
     goto production
 refill:
-    set-ge food[0,0], MIN_FOOD -> r0
-    goto eat if r0
+    goto eat if food[0,0] >= MIN_FOOD
 production:
     goto forage if [4]
     total-energy -> r2
     friend-count -> r0
-    set-ge r0, 9 -> r0
-    goto forage if r0
-    set-ge r7, BIRTH -> r0
-    set-ge r2, RICH -> r1
+    goto forage if r0 >= 9
+    set r0 if r7 >= BIRTH
+    set r1 if r2 >= RICH
     mul r0,r1 -> r0
     goto big_birth if r0
-    set-ge r7, LEAN -> r0
-    set-ge r2, LEAN_FOOD -> r1
+    set r0 if r7 >= LEAN
+    set r1 if r2 >= LEAN_FOOD
     mul r0,r1 -> r0
     goto small_birth if r0
     goto forage
 contact:
     mov 1 -> [7]
     goto adjacent if [4]
-    set-ge r7, FULL -> r0
-    goto combat_birth if r0
+    goto combat_birth if r7 >= FULL
     goto adjacent
 combat_birth:
     goto combat_next0 if tags[0,-1]
@@ -148,9 +144,8 @@ bite:
     attack r3,r4
     attack r3,r4
     attack r3,r4
-    energy -> r7
-    set-ge r7, FULL -> r0
-    goto loop if r0
+    mov energy -> r7
+    goto loop if r7 >= FULL
     goto bite if enemies[r3,r4]
     goto loop
 chase0:
@@ -197,7 +192,7 @@ birth_scan:
     rand 8 -> r1
     mov 8 -> r2
 birth_try:
-    set-ge r1, 4 -> r0
+    set r0 if r1 >= 4
     add r1,r0 -> r0
     mod r0,3 -> r3
     div r0,3 -> r4
@@ -206,20 +201,18 @@ birth_try:
     sub r4,1 -> r4
     goto birth_next if tags[r3,r4]
     goto spawn_pick if [7]
-    set-g food[r3,r4], 20 -> r0
-    goto birth_next if r0
+    goto birth_next if food[r3,r4] > 20
 spawn_pick:
-    energy -> [9]
+    mov energy -> [9]
     goto spawn_big if [8]
     spawn sentry,r3,r4
     goto birth_result
 spawn_big:
     spawn sentry,r3,r4
 birth_result:
-    energy -> r7
+    mov energy -> r7
     sub [9],r7 -> r0
-    set-g r0, 100 -> r0
-    goto loop if r0
+    goto loop if r0 > 100
     mov BACKOFF -> [4]
     goto birth_done
 birth_next:
@@ -237,37 +230,28 @@ eat:
     mov 0 -> [3]
     goto loop
 forage:
-    set-l r7, FULL -> r0
-    goto search_food if r0
+    goto search_food if r7 < FULL
     goto wander
 search_food:
     total-energy -> r0
     goto food_scan if r0
     goto wander
 food_scan:
-    set-ge food[0,-1], MIN_FOOD -> r0
-    goto food0 if r0
+    goto food0 if food[0,-1] >= MIN_FOOD
 nextfood0:
-    set-ge food[1,0], MIN_FOOD -> r0
-    goto food1 if r0
+    goto food1 if food[1,0] >= MIN_FOOD
 nextfood1:
-    set-ge food[0,1], MIN_FOOD -> r0
-    goto food2 if r0
+    goto food2 if food[0,1] >= MIN_FOOD
 nextfood2:
-    set-ge food[-1,0], MIN_FOOD -> r0
-    goto food3 if r0
+    goto food3 if food[-1,0] >= MIN_FOOD
 nextfood3:
-    set-ge food[-1,-1], MIN_FOOD -> r0
-    goto food4 if r0
+    goto food4 if food[-1,-1] >= MIN_FOOD
 nextfood4:
-    set-ge food[1,-1], MIN_FOOD -> r0
-    goto food5 if r0
+    goto food5 if food[1,-1] >= MIN_FOOD
 nextfood5:
-    set-ge food[1,1], MIN_FOOD -> r0
-    goto food6 if r0
+    goto food6 if food[1,1] >= MIN_FOOD
 nextfood6:
-    set-ge food[-1,1], MIN_FOOD -> r0
-    goto food7 if r0
+    goto food7 if food[-1,1] >= MIN_FOOD
 nextfood7:
     goto far_scan
 food0:
@@ -319,22 +303,18 @@ far_try:
     floor r6 -> r6
     sub r5,2 -> r5
     sub r6,2 -> r6
-    set-l food[r5,r6],MIN_FOOD -> r0
-    goto far_next if r0
+    goto far_next if food[r5,r6] < MIN_FOOD
     goto far_next if friends[r5,r6]
     goto far_next if enemies[r5,r6]
     dirTo 0,0,r5,r6 -> r3,r4
-    set-e tags[r3,r4],SAND -> r0
-    goto far_dig if r0
+    goto far_dig if tags[r3,r4] == SAND
     goto far_alternate if tags[r3,r4]
     goto foodstep
 far_alternate:
     abs r5 -> r0
-    set-e r0,2 -> r0
-    goto far_x if r0
+    goto far_x if r0 == 2
     abs r6 -> r0
-    set-e r0,2 -> r0
-    goto far_y if r0
+    goto far_y if r0 == 2
     goto far_next
 far_x:
     mov 0 -> r4
@@ -367,29 +347,24 @@ far_next:
     goto far_try if r2
     goto wander
 far_dig:
-    set-ge food[r5,r6],DIG_MIN -> r0
-    goto dig if r0
+    goto dig if food[r5,r6] >= DIG_MIN
     goto far_next
 foodstep:
     mov 0 -> [2]
     mov 0 -> [3]
     goto step
 wander:
-    set-l r7, 350 -> r0
-    goto loop if r0
+    goto loop if r7 < 350
     goto idle if [3]
-    set-ge [2],DRY -> r0
-    goto nap if r0
+    goto nap if [2] >= DRY
     rand TURN -> r0
-    set-e r0,0 -> r0
-    goto turn if r0
+    goto turn if r0 == 0
     mov [0] -> r3
     mov [1] -> r4
     goto obstructed if tags[r3,r4]
     goto step
 obstructed:
-    set-e tags[r3,r4], SAND -> r0
-    goto try_dry_dig if r0
+    goto try_dry_dig if tags[r3,r4] == SAND
     goto turn
 try_dry_dig:
     rand 3 -> r0
@@ -400,9 +375,10 @@ turn:
     mov 8 -> r2
     mov 0 -> [5]
     mov 0 -> [6]
-    position -> r5,r6
+    mov pos-x -> r5
+    mov pos-y -> r6
 turn_try:
-    set-ge r1,4 -> r0
+    set r0 if r1 >= 4
     add r1,r0 -> r0
     mod r0,3 -> r3
     div r0,3 -> r4
@@ -411,9 +387,9 @@ turn_try:
     sub r4,1 -> r4
     goto turn_next if tags[r3,r4]
     add r5,r3 -> r0
-    set-e r0,[10] -> r0
+    set r0 if r0 == [10]
     add r6,r4 -> r7
-    set-e r7,[11] -> r7
+    set r7 if r7 == [11]
     mul r0,r7 -> r0
     goto reverse if r0
     goto step
@@ -431,7 +407,8 @@ turn_next:
     goto step
 step:
     goto loop if tags[r3,r4]
-    position -> [10],[11]
+    mov pos-x -> [10]
+    mov pos-y -> [11]
     move r3,r4
     mov r3 -> [0]
     mov r4 -> [1]
@@ -445,9 +422,8 @@ idle:
     sub [3],1 -> [3]
     goto loop
 dig:
-    energy -> r7
-    set-l r7, 650 -> r0
-    goto turn if r0
+    mov energy -> r7
+    goto turn if r7 < 650
     mov r3 -> [5]
     mov r4 -> [6]
     ; Prefer to park sand behind; otherwise sample all adjacent tiles.
@@ -460,7 +436,7 @@ dig_scan:
     rand 8 -> r1
     mov 8 -> r2
 dig_try:
-    set-ge r1,4 -> r0
+    set r0 if r1 >= 4
     add r1,r0 -> r0
     mod r0,3 -> r5
     div r0,3 -> r6

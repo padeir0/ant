@@ -14,11 +14,10 @@
 #define antConfig_OPS(X) \
   X(MOV,"mov",0) X(ADD,"add",0) X(SUB,"sub",0) X(MUL,"mul",0) \
   X(DIV,"div",0) X(MOD,"mod",0) X(FLOOR,"floor",0) X(CEIL,"ceil",0) X(ABS,"abs",0) X(SQRT,"sqrt",0) \
-  X(SIN,"sin",0) X(COS,"cos",0) X(ATAN2,"atan2",0) X(SETG,"set-g",0) X(SETL,"set-l",0) X(SETGE,"set-ge",0) \
-  X(SETLE,"set-le",0) X(SETE,"set-e",0) X(SETNE,"set-ne",0) X(GOTO,"goto",0) X(ENERGY,"energy",0) \
-  X(POSITION,"position",0) X(SEND,"send",1) X(RECV,"recv",1) X(MARK,"mark",1) \
+  X(SIN,"sin",0) X(COS,"cos",0) X(ATAN2,"atan2",0) X(SET,"set",0) X(AND,"and",0) X(OR,"or",0) \
+  X(GOTO,"goto",0) X(SEND,"send",1) X(RECV,"recv",1) X(MARK,"mark",1) \
   X(READ,"read",1) X(MOVE,"move",10) X(HARVEST,"harvest",5) X(DEPOSIT,"deposit",5) X(ATTACK,"attack",15) \
-  X(SPAWN,"spawn",50) X(RAND,"rand",0) X(BUILD,"build",30) X(DIST,"dist",0) X(SCALE,"scale",0) \
+  X(SPAWN,"spawn",50) X(RAND,"rand",0) X(RANDDIR,"rand-dir",0) X(ARGMAX,"argmax",0) X(ARGMIN,"argmin",0) X(FIND,"find",0) X(BUILD,"build",30) X(DIST,"dist",0) X(SCALE,"scale",0) \
   X(INNER,"inner",0) X(VECSUM,"vecsum",0) X(COLINEAR,"colinear",0) X(DIRTO,"dirto",0) \
   X(VECSUB,"vecsub",0) X(CLAMP,"clamp",0) \
   X(OBSTACLECOUNT,"obstacle-count",0) X(FRIENDCOUNT,"friend-count",0) X(ENEMYCOUNT,"enemy-count",0) \

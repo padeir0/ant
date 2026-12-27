@@ -11,22 +11,22 @@
     mov 6 -> [29]
     mov 3 -> [30]
     mov 0 -> [31]
-    position -> [0], [1]
+    mov pos-x -> [0]
+    mov pos-y -> [1]
     rand 4 -> [8]
     mul [8], 2 -> [8]
     mov 0 -> [5]
 bind:
     recv -> r0, r1, r2
-    set-ge r2, 10000000 -> r3
+    set r3 if r2 >= 10000000
     mod r2, 100000 -> r4
-    set-e r4, 0 -> r4
+    set r4 if r4 == 0
     mul r3, r4 -> r3
     goto bind_check if r3
     goto bind
 bind_check:
     dist r0, r1, [0], [1] -> r3
-    set-le r3, 1.5 -> r3
-    goto bound if r3
+    goto bound if r3 <= 1.5
     goto bind
 bound:
     mov r2 -> [4]
@@ -41,212 +41,173 @@ touch_scan:
     div [16], 3 -> [63]
     floor [63] -> [63]
     sub [63], 1 -> [63]
-    set-e tags[[62], [63]], ENEMY -> r0
-    goto enemy_return if r0
+    goto enemy_return if tags[[62], [63]] == ENEMY
     add [16], 1 -> [16]
-    set-l [16], 9 -> r0
-    goto touch_scan if r0
+    goto touch_scan if [16] < 9
     goto state
 enemy_return:
-    set-e [6], 3 -> r0
-    goto returning if r0
+    goto returning if [6] == 3
     mov 3 -> [6]
     mov [16] -> [7]
     goto returning
 state:
     goto returning if [6]
-    set-e [5], 0 -> r0
-    goto choose if r0
-    set-g food[0, 0], 5 -> r0
-    goto food if r0
+    goto choose if [5] == 0
+    goto food if food[0, 0] > 5
     goto choose
 food:
-    energy -> r0
-    set-l r0, 1295 -> r0
-    goto harvest_here if r0
-    set-g [5], 0 -> r0
-    goto food_return if r0
+    mov energy -> r0
+    goto harvest_here if r0 < 1295
+    goto food_return if [5] > 0
     goto choose
 harvest_here:
     harvest
-    set-g food[0, 0], 5 -> r0
-    goto food if r0
-    energy -> r0
-    set-ge r0, TUNE_SCOUT_RETURN -> r0
-    goto empty_return if r0
+    goto food if food[0, 0] > 5
+    mov energy -> r0
+    goto empty_return if r0 >= TUNE_SCOUT_RETURN
     goto choose
 food_return:
     mov 2 -> [6]
     mov 4 -> [7]
-    set-g food[0, 0], 180 -> r0
-    goto fan if r0
+    goto fan if food[0, 0] > 180
     goto returning
 fan:
     mov 1 -> [12]
     rand 8 -> r5
-    set-ge r5, 4 -> r0
+    set r0 if r5 >= 4
     add r5, r0 -> r5
     goto fan_move
 fan_move:
-    set-l [5], 12 -> r0
-    goto out_move if r0
+    goto out_move if [5] < 12
     mov 0 -> [12]
     goto returning
 choose:
-    energy -> r0
+    mov energy -> r0
     mul [5], 30 -> r1
     add r1, 180 -> r1
-    set-le r0, r1 -> r0
-    goto empty_return if r0
-    set-ge [5], 12 -> r0
-    goto empty_return if r0
+    goto empty_return if r0 <= r1
+    goto empty_return if [5] >= 12
     mov marks[0, 0] -> r0
     sub r0, [4] -> r0
     div r0, 10000 -> r1
     floor r1 -> r1
-    set-e r1, 2 -> r2
-    goto trail_route if r2
+    goto trail_route if r1 == 2
     goto near_food
 near_food:
-    energy -> r0
-    set-l r0, 1290 -> r0
-    goto food_neighbors if r0
+    mov energy -> r0
+    goto food_neighbors if r0 < 1290
     goto nearby_signals
 food_neighbors:
     mov 0 -> r5
     goto food_next0 if tags[-1, -1]
-    set-g food[-1, -1], 5 -> r0
-    goto out_check if r0
+    goto out_check if food[-1, -1] > 5
 food_next0:
     mov 1 -> r5
     goto food_next1 if tags[0, -1]
-    set-g food[0, -1], 5 -> r0
-    goto out_check if r0
+    goto out_check if food[0, -1] > 5
 food_next1:
     mov 2 -> r5
     goto food_next2 if tags[1, -1]
-    set-g food[1, -1], 5 -> r0
-    goto out_check if r0
+    goto out_check if food[1, -1] > 5
 food_next2:
     mov 3 -> r5
     goto food_next3 if tags[-1, 0]
-    set-g food[-1, 0], 5 -> r0
-    goto out_check if r0
+    goto out_check if food[-1, 0] > 5
 food_next3:
     mov 5 -> r5
     goto food_next5 if tags[1, 0]
-    set-g food[1, 0], 5 -> r0
-    goto out_check if r0
+    goto out_check if food[1, 0] > 5
 food_next5:
     mov 6 -> r5
     goto food_next6 if tags[-1, 1]
-    set-g food[-1, 1], 5 -> r0
-    goto out_check if r0
+    goto out_check if food[-1, 1] > 5
 food_next6:
     mov 7 -> r5
     goto food_next7 if tags[0, 1]
-    set-g food[0, 1], 5 -> r0
-    goto out_check if r0
+    goto out_check if food[0, 1] > 5
 food_next7:
     mov 8 -> r5
     goto food_next8 if tags[1, 1]
-    set-g food[1, 1], 5 -> r0
-    goto out_check if r0
+    goto out_check if food[1, 1] > 5
 food_next8:
     goto nearby_signals
 trail_route:
     mod r0, 10 -> r5
     sub 8, [13] -> r0
-    set-e r5, r0 -> r1
-    set-g [5], 0 -> r0
-    mul r0, r1 -> r0
+    set r1 if r5 == r0
+    set r0 if [5] > 0
+    and r0, r1 -> r0
     goto nearby_signals if r0
-    set-e r5, 4 -> r0
-    goto nearby_signals if r0
+    goto nearby_signals if r5 == 4
     goto out_check
 nearby_signals:
     add [4], 20000 -> r0
-    set-ge marks[0, -1], r0 -> r1
-    goto peek_trails if r1
-    set-ge marks[1, -1], r0 -> r1
-    goto peek_trails if r1
-    set-ge marks[1, 0], r0 -> r1
-    goto peek_trails if r1
-    set-ge marks[1, 1], r0 -> r1
-    goto peek_trails if r1
-    set-ge marks[0, 1], r0 -> r1
-    goto peek_trails if r1
-    set-ge marks[-1, 1], r0 -> r1
-    goto peek_trails if r1
-    set-ge marks[-1, 0], r0 -> r1
-    goto peek_trails if r1
-    set-ge marks[-1, -1], r0 -> r1
-    goto peek_trails if r1
+    goto peek_trails if marks[0, -1] >= r0
+    goto peek_trails if marks[1, -1] >= r0
+    goto peek_trails if marks[1, 0] >= r0
+    goto peek_trails if marks[1, 1] >= r0
+    goto peek_trails if marks[0, 1] >= r0
+    goto peek_trails if marks[-1, 1] >= r0
+    goto peek_trails if marks[-1, 0] >= r0
+    goto peek_trails if marks[-1, -1] >= r0
     goto explore
 peek_trails:
     mov 0 -> [18]
     mov 4 -> r5
     mov 0 -> [21]
     mov marks[0, -1] -> [32]
-    set-e tags[0, -1], GROUND -> r0
+    set r0 if tags[0, -1] == GROUND
     mul ttls[0, -1], r0 -> [54]
     mov marks[1, -1] -> [33]
-    set-e tags[1, -1], GROUND -> r0
+    set r0 if tags[1, -1] == GROUND
     mul ttls[1, -1], r0 -> [55]
     mov marks[1, 0] -> [34]
-    set-e tags[1, 0], GROUND -> r0
+    set r0 if tags[1, 0] == GROUND
     mul ttls[1, 0], r0 -> [56]
     mov marks[1, 1] -> [35]
-    set-e tags[1, 1], GROUND -> r0
+    set r0 if tags[1, 1] == GROUND
     mul ttls[1, 1], r0 -> [57]
     mov marks[0, 1] -> [36]
-    set-e tags[0, 1], GROUND -> r0
+    set r0 if tags[0, 1] == GROUND
     mul ttls[0, 1], r0 -> [58]
     mov marks[-1, 1] -> [37]
-    set-e tags[-1, 1], GROUND -> r0
+    set r0 if tags[-1, 1] == GROUND
     mul ttls[-1, 1], r0 -> [59]
     mov marks[-1, 0] -> [38]
-    set-e tags[-1, 0], GROUND -> r0
+    set r0 if tags[-1, 0] == GROUND
     mul ttls[-1, 0], r0 -> [60]
     mov marks[-1, -1] -> [39]
-    set-e tags[-1, -1], GROUND -> r0
+    set r0 if tags[-1, -1] == GROUND
     mul ttls[-1, -1], r0 -> [61]
 peek_loop:
     add [21], 54 -> r0
     mov [r0] -> r4
-    set-l r4, 24 -> r0
-    goto peek_next if r0
+    goto peek_next if r4 < 24
     add [21], 32 -> r0
     sub [r0], [4] -> r1
-    set-l r1, 20000 -> r0
-    goto peek_next if r0
-    set-ge r1, 30000 -> r0
-    goto peek_next if r0
+    goto peek_next if r1 < 20000
+    goto peek_next if r1 >= 30000
     add [21], 24 -> r0
     mov [r0] -> r2
     sub 8, [13] -> r0
-    set-e r2, r0 -> r3
-    set-g [5], 0 -> r0
-    mul r3, r0 -> r3
+    set r3 if r2 == r0
+    set r0 if [5] > 0
+    and r3, r0 -> r3
     goto peek_next if r3
     mod r1, 10 -> r0
     sub 8, r2 -> r3
-    set-e r0, r3 -> r3
-    goto peek_next if r3
+    goto peek_next if r0 == r3
     div r1, 100 -> r1
     floor r1 -> r1
     mul r1, 2000 -> r1
     add r1, r4 -> r1
-    set-le r1, [18] -> r0
-    goto peek_next if r0
+    goto peek_next if r1 <= [18]
     mov r1 -> [18]
     mov r2 -> r5
 peek_next:
     add [21], 1 -> [21]
-    set-l [21], 8 -> r0
-    goto peek_loop if r0
-    set-ne r5, 4 -> r0
-    goto out_check if r0
+    goto peek_loop if [21] < 8
+    goto out_check if r5 != 4
     goto explore
 explore:
     mov tags[0, -1] -> [32]
@@ -260,25 +221,21 @@ explore:
     mov 0 -> [22]
     mov 32 -> r1
 wall_count:
-    set-ge [r1], OBSTACLE -> r0
+    set r0 if [r1] >= OBSTACLE
     add [22], r0 -> [22]
     add r1, 1 -> r1
-    set-l r1, 40 -> r0
-    goto wall_count if r0
-    set-ge [22], 2 -> r0
-    goto near_wall if r0
+    goto wall_count if r1 < 40
+    goto near_wall if [22] >= 2
     mov 0 -> [10]
     goto zig
 near_wall:
-    set-l [10], 0 -> r0
-    goto wall_pause if r0
-    set-g [10], 0 -> r0
-    goto wall if r0
+    goto wall_pause if [10] < 0
+    goto wall if [10] > 0
     mov 3 -> [10]
     mov [8] -> [11]
 wall:
     sub [10], 1 -> [10]
-    set-e [10], 0 -> r0
+    set r0 if [10] == 0
     sub [10], r0 -> [10]
     add [11], 6 -> [21]
     mod [21], 8 -> [21]
@@ -289,8 +246,7 @@ wall_scan:
     add [21], 7 -> r0
     mod r0, 8 -> r0
     add r0, 32 -> r0
-    set-ge [r0], OBSTACLE -> r0
-    goto wall_take if r0
+    goto wall_take if [r0] >= OBSTACLE
 wall_next:
     add [21], 1 -> [21]
     mod [21], 8 -> [21]
@@ -325,33 +281,27 @@ zig_next:
     goto zig_scan if r4
     goto empty_return
 out_check:
-    set-ge [5], 12 -> r0
-    goto empty_return if r0
-    energy -> r0
+    goto empty_return if [5] >= 12
+    mov energy -> r0
     mul [5], 30 -> r1
     add r1, 180 -> r1
-    set-le r0, r1 -> r0
-    goto empty_return if r0
+    goto empty_return if r0 <= r1
 out_move:
     mov 0 -> [19]
     goto go
 empty_return:
-    set-e [6], 0 -> r0
-    goto set_empty if r0
+    goto set_empty if [6] == 0
     goto returning
 set_empty:
     mov 1 -> [6]
     mov 4 -> [7]
 returning:
-    set-e [5], 0 -> r0
-    goto root_return if r0
-    energy -> r0
-    set-g r0, 122 -> r0
-    goto return_go if r0
+    goto root_return if [5] == 0
+    mov energy -> r0
+    goto return_go if r0 > 122
     goto idle
 root_return:
-    set-ge [6], 2 -> r0
-    goto root_signal if r0
+    goto root_signal if [6] >= 2
     goto home
 root_signal:
     mov 4 -> r5
@@ -361,14 +311,13 @@ return_go:
     add [5], 39 -> r0
     mov [r0] -> r5
     mov 1 -> [19]
-    set-ge [6], 2 -> r0
-    set-e [17], 0 -> r1
-    mul r0, r1 -> r0
+    set r0 if [6] >= 2
+    set r1 if [17] == 0
+    and r0, r1 -> r0
     goto return_mark if r0
     goto read_back
 return_mark:
-    set-e [12], 2 -> r0
-    goto fan_hint if r0
+    goto fan_hint if [12] == 2
     goto normal_hint
 fan_hint:
     mov r5 -> [7]
@@ -379,7 +328,7 @@ normal_hint:
     sub r0, [4] -> r0
     div r0, 10000 -> r1
     floor r1 -> r1
-    set-e r1, [6] -> r1
+    set r1 if r1 == [6]
     mod r0, 10000 -> r0
     div r0, 100 -> r0
     floor r0 -> r0
@@ -393,21 +342,19 @@ normal_hint:
     add r0, r1 -> r0
     add r0, [7] -> r0
     add r0, [4] -> r0
-    energy -> r1
-    set-g r1, 150 -> r1
-    goto write_return if r1
+    mov energy -> r1
+    goto write_return if r1 > 150
     goto read_back
 write_return:
     mark r0, 600
 read_back:
-    set-e [19], 2 -> r0
-    goto home if r0
+    goto home if [19] == 2
     goto go
 go:
     mov r5 -> [13]
-    position -> [14], [15]
-    set-e r5, 4 -> r0
-    goto failed if r0
+    mov pos-x -> [14]
+    mov pos-y -> [15]
+    goto failed if r5 == 4
     mod r5, 3 -> [62]
     sub [62], 1 -> [62]
     div r5, 3 -> [63]
@@ -416,21 +363,20 @@ go:
     move [62], [63]
     goto moved
 moved:
-    position -> r0, r1
-    set-e r0, [14] -> r0
-    set-e r1, [15] -> r1
-    mul r0, r1 -> r0
+    mov pos-x -> r0
+    mov pos-y -> r1
+    set r0 if r0 == [14]
+    set r1 if r1 == [15]
+    and r0, r1 -> r0
     goto failed if r0
     mov 0 -> [17]
-    set-e [19], 2 -> r0
-    goto home if r0
+    goto home if [19] == 2
     goto back_moved if [19]
     sub 8, [13] -> r0
     add [5], 40 -> r1
     mov r0 -> [r1]
     add [5], 1 -> [5]
-    set-e [12], 1 -> r0
-    goto fan_arrived if r0
+    goto fan_arrived if [12] == 1
     goto out_mark
 fan_arrived:
     mov 2 -> [12]
@@ -440,9 +386,9 @@ out_mark:
     sub r1, [4] -> r1
     div r1, 10000 -> r1
     floor r1 -> r1
-    set-ge r1, 2 -> r0
-    set-le r1, 3 -> r1
-    mul r0, r1 -> r0
+    set r0 if r1 >= 2
+    set r1 if r1 <= 3
+    and r0, r1 -> r0
     goto main if r0
     sub 8, [13] -> r0
     mul r0, 10 -> r0
@@ -453,35 +399,30 @@ out_mark:
 back_moved:
     sub [5], 1 -> [5]
     sub 8, [13] -> [7]
-    set-e [12], 3 -> r0
-    goto fan_reset if r0
+    goto fan_reset if [12] == 3
     goto returning
 fan_reset:
     mov 0 -> [12]
     mov 4 -> [7]
     goto returning
 failed:
-    set-e [19], 2 -> r0
-    goto restart if r0
+    goto restart if [19] == 2
     add [17], 1 -> [17]
     goto return_blocked if [19]
     rand 4 -> [8]
     mul [8], 2 -> [8]
     mov 0 -> [10]
-    set-e [12], 1 -> r0
-    goto fan_fail if r0
+    goto fan_fail if [12] == 1
     goto main
 fan_fail:
     mov 0 -> [12]
     goto returning
 return_blocked:
-    set-le [17], 5 -> r0
-    goto returning if r0
+    goto returning if [17] <= 5
     mov 0 -> [17]
     goto rest
 rest:
-    set-g food[0, 0], 5 -> r0
-    goto rest_eat if r0
+    goto rest_eat if food[0, 0] > 5
     mov 5 -> r0
 rest_wait:
     sub r0, 1 -> r0
@@ -492,8 +433,7 @@ rest_eat:
     goto main
 home:
     recv -> r0, r1, r2
-    set-e r2, [4] -> r2
-    goto home_update if r2
+    goto home_update if r2 == [4]
     goto home_give
 home_update:
     mov r0 -> [2]
@@ -503,12 +443,11 @@ home_give:
     sub r0, [4] -> r0
     div r0, 10000 -> r1
     floor r1 -> r1
-    set-e r1, 4 -> r1
-    goto home_trail if r1
-    position -> r0, r1
+    goto home_trail if r1 == 4
+    mov pos-x -> r0
+    mov pos-y -> r1
     dist r0, r1, [2], [3] -> r2
-    set-le r2, 1.5 -> r2
-    goto near_queen if r2
+    goto near_queen if r2 <= 1.5
     dirTo r0, r1, [2], [3] -> [62], [63]
     mul [63], 3 -> [63]
     add [62], [63] -> [63]
@@ -518,21 +457,18 @@ home_trail:
     mod r0, 10 -> r5
     goto relocate
 near_queen:
-    energy -> r0
+    mov energy -> r0
     sub r0, 910 -> r0
     floor r0 -> r0
-    set-g r0, 5 -> r1
-    goto give if r1
+    goto give if r0 > 5
     goto try_home_move
 give:
-    position -> r1, r2
-    dirTo r1, r2, [2], [3] -> [62], [63]
+    dirTo pos-x, pos-y, [2], [3] -> [62], [63]
     deposit [62], [63], r0
-    energy -> r0
+    mov energy -> r0
     sub r0, 910 -> r0
     floor r0 -> r0
-    set-g r0, 5 -> r1
-    goto deposit_cache if r1
+    goto deposit_cache if r0 > 5
     goto try_home_move
 deposit_cache:
     deposit 0, 0, r0
@@ -540,31 +476,28 @@ try_home_move:
     goto restart
 relocate:
     add [20], 1 -> [20]
-    set-le [20], 24 -> r0
-    goto relocate_go if r0
+    goto relocate_go if [20] <= 24
     goto restart
 relocate_go:
     mov 2 -> [19]
     goto go
 restart:
     mov 0 -> [20]
-    position -> [0], [1]
+    mov pos-x -> [0]
+    mov pos-y -> [1]
     mov 0 -> [6]
     mov 0 -> [12]
     mov 0 -> [17]
     rand 4 -> [8]
     mul [8], 2 -> [8]
     mov 0 -> [10]
-    energy -> r0
-    set-g r0, 210 -> r0
-    goto main if r0
+    mov energy -> r0
+    goto main if r0 > 210
     goto idle
 idle:
-    set-g food[0, 0], 5 -> r0
-    goto idle_eat if r0
-    energy -> r0
-    set-g r0, 210 -> r0
-    goto main if r0
+    goto idle_eat if food[0, 0] > 5
+    mov energy -> r0
+    goto main if r0 > 210
     goto idle
 idle_eat:
     harvest

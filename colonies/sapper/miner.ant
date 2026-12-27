@@ -8,18 +8,17 @@
 ; If nothing arrives, pick one at random.
 wait:
     recv -> r1, r2, r3
-    set-ge r3, 0 -> r0
-    goto ready if r0
+    goto ready if r3 >= 0
     add r7, 1 -> r7
-    set-l r7, 20 -> r0
-    goto wait if r0
+    goto wait if r7 < 20
     rand 12 -> r3
 ready:
     floor r3 -> r3
     mod r3, 12 -> r3
-    position -> r1, r2
+    mov pos-x -> r1
+    mov pos-y -> r2
     ; start at the nearer end of the row: x = 2 or 57
-    set-g r1, 29 -> r0
+    set r0 if r1 > 29
     mul r0, 55 -> r0
     add r0, 2 -> [0]
     mul r3, 5 -> r3
@@ -40,13 +39,11 @@ forage:
     total-energy -> r0          ; nothing in sight: skip the 24 tile checks
     goto scan if r0
 nav:
-    set-ge [2], 12 -> r0        ; whole map swept: stay put and save energy
+    set r0 if [2] >= 12        ; whole map swept: stay put and save energy
     goto loop if r0
-    energy -> r7
-    set-l r7, LOW -> r0
-    goto refuel if r0
-    position -> r1, r2
-    dirTo r1, r2, [0], [1] -> r3, r4
+    mov energy -> r7
+    goto refuel if r7 < LOW
+    dirTo pos-x, pos-y, [0], [1] -> r3, r4
 
 ; ---- one step toward r3,r4, digging through sand ----
 step:
@@ -54,13 +51,12 @@ step:
     move r3, r4
     goto loop
 obstructed:
-    set-e tags[r3,r4], SAND -> r0
-    goto dig if r0
-    set-e r3, 0 -> r0           ; offset 0,0: we are on the waypoint
-    set-e r4, 0 -> r5
-    mul r0, r5 -> r0
+    goto dig if tags[r3,r4] == SAND
+    set r0 if r3 == 0           ; offset 0,0: we are on the waypoint
+    set r5 if r4 == 0
+    and r0, r5 -> r0
     goto turn if r0
-    set-ge tags[r3,r4], ROCK -> r0   ; rock or map edge: give up on this waypoint
+    set r0 if tags[r3,r4] >= ROCK   ; rock or map edge: give up on this waypoint
     goto turn if r0
     rand 3 -> r3                ; an ant is in the way: sidestep
     sub r3, 1 -> r3
@@ -76,10 +72,7 @@ dig:                            ; move the sand in front to the tile behind
     build r3, r4, r5, r6
     goto loop
 dig_aside:                      ; tile behind is taken: dump anywhere free
-    rand 3 -> r5
-    sub r5, 1 -> r5
-    rand 3 -> r6
-    sub r6, 1 -> r6
+    rand-dir -> r5, r6
     goto loop if tags[r5,r6]
     build r3, r4, r5, r6
     goto loop
@@ -88,7 +81,7 @@ dig_aside:                      ; tile behind is taken: dump anywhere free
 turn:
     sub 59, [0] -> [0]
     add [1], 5 -> [1]
-    set-g [1], 57 -> r0
+    set r0 if [1] > 57
     mul r0, 60 -> r0
     sub [1], r0 -> [1]
     add [2], 1 -> [2]
@@ -295,9 +288,8 @@ eat:
 
 ; ---- spend surplus: called whenever energy may have gone up ----
 check:
-    energy -> r7
-    set-ge r7, MINER_BANK -> r0
-    goto bank if r0
+    mov energy -> r7
+    goto bank if r7 >= MINER_BANK
     goto loop
 
 ; ---- low on energy: take some from an adjacent friend ----
@@ -346,9 +338,8 @@ threat:
     goto bite_sw if enemies[-1,1]
     goto bite_s if enemies[0,1]
     goto bite_se if enemies[1,1]
-    energy -> r7
-    set-ge r7, 9400 -> r0
-    goto forage if r0
+    mov energy -> r7
+    goto forage if r7 >= 9400
     goto chase_20 if enemies[0,-2]
     goto chase_42 if enemies[2,0]
     goto chase_24 if enemies[0,2]
@@ -367,51 +358,43 @@ threat:
     goto chase_00 if enemies[-2,-2]
     goto forage
 bite_nw:
-    energy -> r7
-    set-ge r7, 9500 -> r0
-    goto bank if r0
+    mov energy -> r7
+    goto bank if r7 >= 9500
     attack -1, -1
     goto check
 bite_n:
-    energy -> r7
-    set-ge r7, 9500 -> r0
-    goto bank if r0
+    mov energy -> r7
+    goto bank if r7 >= 9500
     attack 0, -1
     goto check
 bite_ne:
-    energy -> r7
-    set-ge r7, 9500 -> r0
-    goto bank if r0
+    mov energy -> r7
+    goto bank if r7 >= 9500
     attack 1, -1
     goto check
 bite_w:
-    energy -> r7
-    set-ge r7, 9500 -> r0
-    goto bank if r0
+    mov energy -> r7
+    goto bank if r7 >= 9500
     attack -1, 0
     goto check
 bite_e:
-    energy -> r7
-    set-ge r7, 9500 -> r0
-    goto bank if r0
+    mov energy -> r7
+    goto bank if r7 >= 9500
     attack 1, 0
     goto check
 bite_sw:
-    energy -> r7
-    set-ge r7, 9500 -> r0
-    goto bank if r0
+    mov energy -> r7
+    goto bank if r7 >= 9500
     attack -1, 1
     goto check
 bite_s:
-    energy -> r7
-    set-ge r7, 9500 -> r0
-    goto bank if r0
+    mov energy -> r7
+    goto bank if r7 >= 9500
     attack 0, 1
     goto check
 bite_se:
-    energy -> r7
-    set-ge r7, 9500 -> r0
-    goto bank if r0
+    mov energy -> r7
+    goto bank if r7 >= 9500
     attack 1, 1
     goto check
 chase_20:
@@ -485,11 +468,12 @@ chase:
 
 ; ---- store surplus as a full, inert jar ----
 bank:
-    position -> r1, r2
+    mov pos-x -> r1
+    mov pos-y -> r2
     rand 8 -> r5
     mov 8 -> r6
 bank_try:
-    set-ge r5, 4 -> r0          ; map 0..7 to the eight neighbours
+    set r0 if r5 >= 4          ; map 0..7 to the eight neighbours
     add r5, r0 -> r3
     mod r3, 3 -> r4
     sub r3, r4 -> r3
@@ -500,7 +484,7 @@ bank_try:
     goto bank_next if food[r4,r3]   ; never bury food under an ant
     add r2, r3 -> r0
     mod r0, 5 -> r0
-    set-e r0, 2 -> r0           ; keep the sweep rows clear
+    set r0 if r0 == 2           ; keep the sweep rows clear
     goto bank_next if r0
     spawn jar, r4, r3
     goto loop

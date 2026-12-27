@@ -12,3 +12,10 @@ Evidence comes from stage 18–26 under the rules then in force; use current ben
 - **Measured:** 80/84 stage-20 Maze matches had no enemy contact. Prefer efficient foraging there; expensive classes hurt in sparse Desert. Build moves only one existing sand tile and does not guarantee a useful path.
 - **Method:** calibrate solo survival and net depletion; run both seats, all presets, hand-built extremes and unseen seed holdouts. Inspect fees, deaths, energy, fault records, and blocked moves; ablate one change at a time. No early ranking is comparable under a different rule set.
 - **New, unmeasured:** offset pairs permit variable-distance scans; summaries may reduce code cost and runtime cycles. Measure both effects independently. Strongest mark ranks remaining lifetime, not mark value. Its fixed tie-break favors the row-major offsets.
+
+- **Ant 2.1:** Prefer `argmax food where tags == GROUND within 1` or
+  `find enemies within 1` over unrolled adjacent scans. Queries are snapshots;
+  actions can still lose contests. `spawn ... -> result` reports the actual
+  outcome. Use live energy when intended, and save energy with `mov` when
+  an earlier sample is necessary. Fewer instructions change construction
+  overhead and decision latency; rerun controlled matches after migration.

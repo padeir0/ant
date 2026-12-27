@@ -6,16 +6,13 @@
 init:
     goto loop if [15]
     mov 1 -> [15]
-    rand 3 -> [0]
-    sub [0], 1 -> [0]
-    rand 3 -> [1]
-    sub [1], 1 -> [1]
+    rand-dir -> [0], [1]
     goto loop
 
 ; Decision loop: free observations before paid actions.
 loop:
-    energy -> r7
-    set-g [2], 0 -> r0
+    mov energy -> r7
+    set r0 if [2] > 0
     sub [2], r0 -> [2]
     goto supply
 threats:
@@ -23,117 +20,28 @@ threats:
     goto contact if r0
     goto production
 contact:
-    goto bite0 if enemies[-1,-1]
-    goto bite1 if enemies[0,-1]
-    goto bite2 if enemies[1,-1]
-    goto bite3 if enemies[-1,0]
-    goto bite4 if enemies[1,0]
-    goto bite5 if enemies[-1,1]
-    goto bite6 if enemies[0,1]
-    goto bite7 if enemies[1,1]
-    goto production
-bite0:
-    set-ge r7, 3780 -> r0
-    goto full_contact if r0
-    goto hit0 if enemies[-1,-1]
-    goto production
-hit0:
-    attack -1, -1
-    energy -> r7
-    set-l r7, 3780 -> r0
-    goto bite0 if r0
-    goto loop
-bite1:
-    set-ge r7, 3780 -> r0
-    goto full_contact if r0
-    goto hit1 if enemies[0,-1]
-    goto production
-hit1:
-    attack 0, -1
-    energy -> r7
-    set-l r7, 3780 -> r0
-    goto bite1 if r0
-    goto loop
-bite2:
-    set-ge r7, 3780 -> r0
-    goto full_contact if r0
-    goto hit2 if enemies[1,-1]
-    goto production
-hit2:
-    attack 1, -1
-    energy -> r7
-    set-l r7, 3780 -> r0
-    goto bite2 if r0
-    goto loop
-bite3:
-    set-ge r7, 3780 -> r0
-    goto full_contact if r0
-    goto hit3 if enemies[-1,0]
-    goto production
-hit3:
-    attack -1, 0
-    energy -> r7
-    set-l r7, 3780 -> r0
-    goto bite3 if r0
-    goto loop
-bite4:
-    set-ge r7, 3780 -> r0
-    goto full_contact if r0
-    goto hit4 if enemies[1,0]
-    goto production
-hit4:
-    attack 1, 0
-    energy -> r7
-    set-l r7, 3780 -> r0
-    goto bite4 if r0
-    goto loop
-bite5:
-    set-ge r7, 3780 -> r0
-    goto full_contact if r0
-    goto hit5 if enemies[-1,1]
-    goto production
-hit5:
-    attack -1, 1
-    energy -> r7
-    set-l r7, 3780 -> r0
-    goto bite5 if r0
-    goto loop
-bite6:
-    set-ge r7, 3780 -> r0
-    goto full_contact if r0
-    goto hit6 if enemies[0,1]
-    goto production
-hit6:
-    attack 0, 1
-    energy -> r7
-    set-l r7, 3780 -> r0
-    goto bite6 if r0
-    goto loop
-bite7:
-    set-ge r7, 3780 -> r0
-    goto full_contact if r0
-    goto hit7 if enemies[1,1]
-    goto production
-hit7:
-    attack 1, 1
-    energy -> r7
-    set-l r7, 3780 -> r0
-    goto bite7 if r0
+    argmax enemies within 1 -> r3, r4, r0
+    goto production if r0 != 1
+bite:
+    goto full_contact if r7 >= 3780
+    goto production if enemies[r3,r4] == 0
+    attack r3, r4
+    mov energy -> r7
+    goto bite if r7 < 3780
     goto loop
 full_contact:
     goto production
 
 ; Allocate capital; unsuccessful attempts back off, not repeated every cycle.
 production:
-    energy -> r7
+    mov energy -> r7
     goto feed
 
 ; Only send energy to a currently observed friend carrying the local request mark.
 supply:
     add TRANSFER_RESERVE, TRANSFER -> r0
     add r0, 5 -> r0
-    set-l r7, r0 -> r0
-    goto threats if r0
+    goto threats if r7 < r0
     goto test_supply0 if friends[-1,-1]
 next_supply0:
     goto test_supply1 if friends[0,-1]
@@ -150,22 +58,14 @@ next_supply5:
 next_supply6:
     goto test_supply7 if friends[1,1]
 next_supply7:
-    set-e marks[0,-2], 811 -> r0
-    goto far_supply0 if r0
-    set-e marks[2,0], 811 -> r0
-    goto far_supply1 if r0
-    set-e marks[0,2], 811 -> r0
-    goto far_supply2 if r0
-    set-e marks[-2,0], 811 -> r0
-    goto far_supply3 if r0
-    set-e marks[-2,-2], 811 -> r0
-    goto far_supply4 if r0
-    set-e marks[2,-2], 811 -> r0
-    goto far_supply5 if r0
-    set-e marks[2,2], 811 -> r0
-    goto far_supply6 if r0
-    set-e marks[-2,2], 811 -> r0
-    goto far_supply7 if r0
+    goto far_supply0 if marks[0,-2] == 811
+    goto far_supply1 if marks[2,0] == 811
+    goto far_supply2 if marks[0,2] == 811
+    goto far_supply3 if marks[-2,0] == 811
+    goto far_supply4 if marks[-2,-2] == 811
+    goto far_supply5 if marks[2,-2] == 811
+    goto far_supply6 if marks[2,2] == 811
+    goto far_supply7 if marks[-2,2] == 811
     enemy-count -> r0
     goto heal_probe if r0
     goto threats
@@ -204,8 +104,7 @@ rescue7:
     deposit 1, 1, RESCUE
     goto threats
 test_supply0:
-    set-e marks[-1,-1], 811 -> r0
-    goto transfer0 if r0
+    goto transfer0 if marks[-1,-1] == 811
     goto next_supply0
 transfer0:
     goto give0 if friends[-1,-1]
@@ -214,8 +113,7 @@ give0:
     deposit -1, -1, TRANSFER
     goto loop
 test_supply1:
-    set-e marks[0,-1], 811 -> r0
-    goto transfer1 if r0
+    goto transfer1 if marks[0,-1] == 811
     goto next_supply1
 transfer1:
     goto give1 if friends[0,-1]
@@ -224,8 +122,7 @@ give1:
     deposit 0, -1, TRANSFER
     goto loop
 test_supply2:
-    set-e marks[1,-1], 811 -> r0
-    goto transfer2 if r0
+    goto transfer2 if marks[1,-1] == 811
     goto next_supply2
 transfer2:
     goto give2 if friends[1,-1]
@@ -234,8 +131,7 @@ give2:
     deposit 1, -1, TRANSFER
     goto loop
 test_supply3:
-    set-e marks[-1,0], 811 -> r0
-    goto transfer3 if r0
+    goto transfer3 if marks[-1,0] == 811
     goto next_supply3
 transfer3:
     goto give3 if friends[-1,0]
@@ -244,8 +140,7 @@ give3:
     deposit -1, 0, TRANSFER
     goto loop
 test_supply4:
-    set-e marks[1,0], 811 -> r0
-    goto transfer4 if r0
+    goto transfer4 if marks[1,0] == 811
     goto next_supply4
 transfer4:
     goto give4 if friends[1,0]
@@ -254,8 +149,7 @@ give4:
     deposit 1, 0, TRANSFER
     goto loop
 test_supply5:
-    set-e marks[-1,1], 811 -> r0
-    goto transfer5 if r0
+    goto transfer5 if marks[-1,1] == 811
     goto next_supply5
 transfer5:
     goto give5 if friends[-1,1]
@@ -264,8 +158,7 @@ give5:
     deposit -1, 1, TRANSFER
     goto loop
 test_supply6:
-    set-e marks[0,1], 811 -> r0
-    goto transfer6 if r0
+    goto transfer6 if marks[0,1] == 811
     goto next_supply6
 transfer6:
     goto give6 if friends[0,1]
@@ -274,8 +167,7 @@ give6:
     deposit 0, 1, TRANSFER
     goto loop
 test_supply7:
-    set-e marks[1,1], 811 -> r0
-    goto transfer7 if r0
+    goto transfer7 if marks[1,1] == 811
     goto next_supply7
 transfer7:
     goto give7 if friends[1,1]
@@ -318,108 +210,37 @@ far_supply7:
 
 ; Harvest gains before movement; never harvest when there is insufficient room.
 feed:
-    energy -> r7
-    set-l r7, 3875 -> r0
-    goto fed if r0
+    mov energy -> r7
+    goto fed if r7 < 3875
     goto navigate
 fed:
-    set-ge food[0,0], MIN_FOOD -> r0
-    goto eat if r0
+    goto eat if food[0,0] >= MIN_FOOD
     goto nearby
 eat:
     harvest
     mov 0 -> [4]
     goto loop
 nearby:
-    set-ge food[-1,-1], MIN_FOOD -> r0
-    goto food0 if r0
-next_food0:
-    set-ge food[0,-1], MIN_FOOD -> r0
-    goto food1 if r0
-next_food1:
-    set-ge food[1,-1], MIN_FOOD -> r0
-    goto food2 if r0
-next_food2:
-    set-ge food[-1,0], MIN_FOOD -> r0
-    goto food3 if r0
-next_food3:
-    set-ge food[1,0], MIN_FOOD -> r0
-    goto food4 if r0
-next_food4:
-    set-ge food[-1,1], MIN_FOOD -> r0
-    goto food5 if r0
-next_food5:
-    set-ge food[0,1], MIN_FOOD -> r0
-    goto food6 if r0
-next_food6:
-    set-ge food[1,1], MIN_FOOD -> r0
-    goto food7 if r0
+    argmax food where tags == GROUND within 1 -> r3, r4, r0
+    goto step if r0 >= MIN_FOOD
 next_food7:
-    set-ge food[0,-2], MIN_FOOD -> r0
-    goto farfood0 if r0
+    goto farfood0 if food[0,-2] >= MIN_FOOD
 next_far0:
-    set-ge food[2,0], MIN_FOOD -> r0
-    goto farfood1 if r0
+    goto farfood1 if food[2,0] >= MIN_FOOD
 next_far1:
-    set-ge food[0,2], MIN_FOOD -> r0
-    goto farfood2 if r0
+    goto farfood2 if food[0,2] >= MIN_FOOD
 next_far2:
-    set-ge food[-2,0], MIN_FOOD -> r0
-    goto farfood3 if r0
+    goto farfood3 if food[-2,0] >= MIN_FOOD
 next_far3:
-    set-ge food[-2,-2], MIN_FOOD -> r0
-    goto farfood4 if r0
+    goto farfood4 if food[-2,-2] >= MIN_FOOD
 next_far4:
-    set-ge food[2,-2], MIN_FOOD -> r0
-    goto farfood5 if r0
+    goto farfood5 if food[2,-2] >= MIN_FOOD
 next_far5:
-    set-ge food[2,2], MIN_FOOD -> r0
-    goto farfood6 if r0
+    goto farfood6 if food[2,2] >= MIN_FOOD
 next_far6:
-    set-ge food[-2,2], MIN_FOOD -> r0
-    goto farfood7 if r0
+    goto farfood7 if food[-2,2] >= MIN_FOOD
 next_far7:
     goto navigate
-food0:
-    mov -1 -> r3
-    mov -1 -> r4
-    goto next_food0 if tags[-1,-1]
-    goto step
-food1:
-    mov 0 -> r3
-    mov -1 -> r4
-    goto next_food1 if tags[0,-1]
-    goto step
-food2:
-    mov 1 -> r3
-    mov -1 -> r4
-    goto next_food2 if tags[1,-1]
-    goto step
-food3:
-    mov -1 -> r3
-    mov 0 -> r4
-    goto next_food3 if tags[-1,0]
-    goto step
-food4:
-    mov 1 -> r3
-    mov 0 -> r4
-    goto next_food4 if tags[1,0]
-    goto step
-food5:
-    mov -1 -> r3
-    mov 1 -> r4
-    goto next_food5 if tags[-1,1]
-    goto step
-food6:
-    mov 0 -> r3
-    mov 1 -> r4
-    goto next_food6 if tags[0,1]
-    goto step
-food7:
-    mov 1 -> r3
-    mov 1 -> r4
-    goto next_food7 if tags[1,1]
-    goto step
 farfood0:
     goto next_far0 if tags[0,-1]
     goto next_far0 if obstacles[0,-2]
@@ -473,13 +294,11 @@ rest:
 
 ; Persistent headings, bounded search, and legal adjacent movements.
 navigate:
-    energy -> r7
-    set-l r7, 390 -> r0
-    goto rest if r0
+    mov energy -> r7
+    goto rest if r7 < 390
 choose_dir:
     rand 12 -> r0
-    set-e r0, 0 -> r0
-    goto random_dir if r0
+    goto random_dir if r0 == 0
     mov [0] -> r3
     mov [1] -> r4
     goto random_dir if tags[r3,r4]
@@ -488,7 +307,7 @@ random_dir:
     rand 8 -> r1
     mov 8 -> r2
 walk_scan:
-    set-ge r1, 4 -> r0
+    set r0 if r1 >= 4
     add r1, r0 -> r0
     mod r0, 3 -> r3
     div r0, 3 -> r4
