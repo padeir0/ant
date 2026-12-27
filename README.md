@@ -1,4 +1,3 @@
-<!-- MIT License — Copyright 2025 Artur Iure Vianna Fernandes -->
 # Ant
 
 A compact, self-contained programmable-ant simulation. One C99 engine, two interfaces: a native machine-oriented CLI and a human browser editor. A roster of current competitors, fourteen campaign levels, no archived colonies or duplicate JS simulation.

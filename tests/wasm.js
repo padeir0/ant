@@ -1,4 +1,3 @@
-// MIT License — Copyright 2025 Artur Iure Vianna Fernandes
 'use strict';
 const assert=require('node:assert/strict'),cp=require('node:child_process');
 const createAntModule=require('../web/engine.js');

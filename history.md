@@ -1,4 +1,3 @@
-<!-- MIT License — Copyright 2025 Artur Iure Vianna Fernandes -->
 # Ant Game history (to stage 26)
 
 Format: stage: change. Later stages override earlier rules.

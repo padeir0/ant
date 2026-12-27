@@ -1,4 +1,3 @@
-// MIT License — Copyright 2025 Artur Iure Vianna Fernandes
 'use strict';
 const $=id=>document.getElementById(id), clone=v=>JSON.parse(JSON.stringify(v));
 let assets=window.ANT_ASSETS||{colonies:{},maps:{},campaign:'',opcodes:[]}, native=false, wasm=null;

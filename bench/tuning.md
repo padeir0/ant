@@ -1,4 +1,3 @@
-<!-- MIT License — Copyright 2025 Artur Iure Vianna Fernandes -->
 # MVP colony tuning (historical Ant 1.0)
 
 These figures precede the Ant 2.0 rule and language revision. They are not current balance results, and the old tunable grids need not match the migrated policies.

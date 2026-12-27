@@ -1,4 +1,3 @@
-// MIT License — Copyright 2025 Artur Iure Vianna Fernandes
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),cp=require('node:child_process'),vm=require('node:vm');
 const ctx={window:{}};vm.runInNewContext(fs.readFileSync('web/assets.js','utf8'),ctx);

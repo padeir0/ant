@@ -1,4 +1,3 @@
-# MIT License — Copyright 2025 Artur Iure Vianna Fernandes
 CC ?= cc
 CFLAGS ?= -O3 -Wall -Wextra -Werror -pedantic -Wconversion -Wstrict-prototypes
 FLAGS = -std=c99 -ffp-contract=off

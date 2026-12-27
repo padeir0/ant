@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// MIT License — Copyright 2025 Artur Iure Vianna Fernandes
 'use strict';
 const fs=require('node:fs');
 const read=f=>JSON.parse(fs.readFileSync(f,'utf8'));

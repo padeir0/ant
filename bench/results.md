@@ -1,4 +1,3 @@
-<!-- MIT License — Copyright 2025 Artur Iure Vianna Fernandes -->
 # Benchmark
 
 Machine: linux x64, AMD EPYC 9V45 96-Core Processor; Node v24.24.0; cc (Debian 14.2.0-19) 14.2.0.

@@ -1,4 +1,3 @@
-<!-- MIT License — Copyright 2025 Artur Iure Vianna Fernandes -->
 # Colony design notes
 
 Evidence comes from stage 18–26 under the rules then in force; use current benchmarks to confirm any transfer.

@@ -1,4 +1,3 @@
-; MIT License — Copyright 2025 Artur Iure Vianna Fernandes
 ; Blind storage worker: retains birth energy, harvests its own tile if depleted.
 .class vault
 .size 3000

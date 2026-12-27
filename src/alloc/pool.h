@@ -1,9 +1,3 @@
-/*
-MIT License
-Copyright 2026 Artur Iure Vianna Fernandes
-See the LICENSE file for more information.
-*/
-
 #ifndef ANT_POOL_H
 #define ANT_POOL_H
 

@@ -1,4 +1,3 @@
-<!-- MIT License — Copyright 2025 Artur Iure Vianna Fernandes -->
 # Ant — AI working manual
 
 Read this file first, then the relevant sections of [spec.md](spec.md) and [styleguide.md](styleguide.md). Ant is a deterministic C99 simulation for programming colonies in assembly; there is no second JS engine. Keep the repository small: do not feed generated web/assets.js, web/engine.js, snapshots, Git objects, or full tournament JSON into the model. Query the results instead.

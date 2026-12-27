@@ -1,9 +1,3 @@
-/*
-MIT License
-Copyright 2025 Artur Iure Vianna Fernandes
-See the LICENSE file for more information.
-*/
-
 #ifndef ANT_BASICTYPES_H
 #define ANT_BASICTYPES_H
 

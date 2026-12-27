@@ -1,4 +1,3 @@
-// MIT License — Copyright 2025 Artur Iure Vianna Fernandes
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), cp = require('node:child_process');
 process.chdir(path.join(__dirname,'..'));

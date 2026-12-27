@@ -1,5 +1,4 @@
 #!/bin/sh
-# MIT License — Copyright 2025 Artur Iure Vianna Fernandes
 set -eu
 cd "$(dirname "$0")"
 make all

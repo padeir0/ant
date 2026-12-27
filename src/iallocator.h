@@ -1,9 +1,3 @@
-/*
-MIT License
-Copyright 2025 Artur Iure Vianna Fernandes
-See the LICENSE file for more information.
-*/
-
 #ifndef ANT_IALLOCATOR_H
 #define ANT_IALLOCATOR_H
 

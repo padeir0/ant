@@ -1,4 +1,3 @@
-<!-- MIT License — Copyright 2025 Artur Iure Vianna Fernandes -->
 # Migration verification
 
 Baseline: stage-26 commit 065eac3 and the supplied C port. The new Ant repository has a fresh history and retains only the current eight competitors plus Grazer (campaign-only) and two small examples. All fourteen campaign grids, seeds and live opponent IDs are restored. The MIT license is reused; header guards use ANT. Old load/store instructions are rejected; strongest mark means longest remaining TTL, weakest means shortest TTL, lowest direction breaks ties.

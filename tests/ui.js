@@ -1,4 +1,3 @@
-// MIT License — Copyright 2025 Artur Iure Vianna Fernandes
 'use strict';
 const { chromium }=require('playwright'),assert=require('node:assert/strict'),cp=require('node:child_process');
 const port=18080,server=cp.spawn('./ant',['serve','--port',String(port)],{stdio:['ignore','pipe','inherit']});

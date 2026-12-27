@@ -1,8 +1,3 @@
-/*
-MIT License
-Copyright 2025 Artur Iure Vianna Fernandes
-See the LICENSE file for more information.
-*/
 #include "../src/antWeb.h"
 #include <emscripten/emscripten.h>
 static AntWeb g_antWeb_session;

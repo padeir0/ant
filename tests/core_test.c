@@ -1,8 +1,3 @@
-/*
-MIT License
-Copyright 2025 Artur Iure Vianna Fernandes
-See the LICENSE file for more information.
-*/
 #include "../src/antSnap.h"
 #include "../src/antMap.h"
 #include "../src/antCampaign.h"

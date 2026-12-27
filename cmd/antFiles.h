@@ -1,8 +1,3 @@
-/*
-MIT License
-Copyright 2025 Artur Iure Vianna Fernandes
-See the LICENSE file for more information.
-*/
 #ifndef ANT_ANTFILES_H
 #define ANT_ANTFILES_H
 #include "../src/antAsm.h"

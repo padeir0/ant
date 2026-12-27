@@ -1,4 +1,3 @@
-// MIT License — Copyright 2025 Artur Iure Vianna Fernandes
 'use strict';
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),cp=require('node:child_process'),assert=require('node:assert/strict');
 const src=path.resolve(process.argv[2]||'.'),root=path.resolve(__dirname,'..'),C=require(path.join(src,'src/config')),B=require(path.join(src,'src/colonies')),E=require(path.join(src,'src/engine'));

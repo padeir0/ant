@@ -1,8 +1,3 @@
-/*
-MIT License
-Copyright 2025 Artur Iure Vianna Fernandes
-See the LICENSE file for more information.
-*/
 #ifndef ANT_ANTMAP_H
 #define ANT_ANTMAP_H
 #include "antWorld.h"

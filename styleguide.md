@@ -1,4 +1,3 @@
-<!-- MIT License — Copyright 2025 Artur Iure Vianna Fernandes -->
 # Style-guide
 
 Write C without a style-guide and suddenly you'll see something like:

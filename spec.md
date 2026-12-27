@@ -1,4 +1,3 @@
-<!-- MIT License — Copyright 2025 Artur Iure Vianna Fernandes -->
 # Ant — specification 2.0
 
 Players program ant colonies in assembly. A shared C engine drives the terminal and browser. The simulation is deterministic and independent of rendering and playback speed.
