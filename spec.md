@@ -80,8 +80,8 @@ refuel:
 - One instruction per line; `;` or `#` comments; `label:` may precede an instruction. Falling off the end wraps to the start.
 - Class, label and constant names are case-sensitive; opcodes and registers are not.
 - `.tune NAME INITIAL MIN MAX STEP` declares a colony-wide read-only numeric constant, available in every class regardless of declaration order. Names must be unique and cannot collide with builtins, registers, labels or constants. STEP > 0; INITIAL and MAX lie on the finite grid starting at MIN. At most 128 parameters, 1,000,001 points per grid. Tunables substitute as immediate operands (including array indices and memory addresses), not class metadata. The native tuner searches these grids without changing VM semantics.
-- **Value operand:** literal, constant, `r0`–`r7`, `energy`, `pos-x`, `pos-y`, `tile-energy`, a read-only tile array with two offsets, or `[x]` memory (x = literal, constant or register; no nesting or arithmetic).
-- **Special registers:** `energy` (ant energy), `pos-x`, `pos-y` (absolute position), and `tile-energy` (ground energy directly under the ant, identical to `food[0,0]`) are read-only, case-insensitive live start-of-cycle values, valid anywhere a register may be read, including indices. They are not compile-time constants; `tile-energy` is available even at radius 0. They cost no extra instruction, fee or memory; writes are assembly errors. To retain a sample, copy with `mov`.
+- **Value operand:** literal, constant, `r0`–`r7`, `energy`, `pos-x`, `pos-y`, a read-only tile array with two offsets, or `[x]` memory (x = literal, constant or register; no nesting or arithmetic).
+- **Special registers:** `energy` (ant energy), `pos-x`, and `pos-y` (absolute position) are read-only, case-insensitive live start-of-cycle values, valid anywhere a register may be read, including indices. They are not compile-time constants. They cost no extra instruction, fee or memory; writes are assembly errors. To retain a sample, copy with `mov`.
 - **Destination:** `r0`–`r7` or `[x]`. Multiple destinations must be distinct.
 - All inputs and addresses are read before any write.
 - Faults: address out of range, non-finite result, invalid offset or operand. Static errors are rejected at assembly.
@@ -172,7 +172,7 @@ Omitting the optional destination preserves existing instruction behavior.
 
 ## 6. Perception and communication
 
-**Sensing (fresh, square radius, ignores walls):** seven read-only arrays indexed by relative coordinates, e.g. `food[-2,1]` or `food[[0],r1]`. Each offset is a literal, constant, register or private-memory reference, with no nested tile arrays. Both components must be integers in [-radius, radius]; literal violations are assembly errors, computed violations fault. A blind ant (radius 0) reads only (0,0); outside-map tiles use OUTSIDE and zero food/TTL. All reads observe start-of-cycle state, not an event history. Increased radius costs 100·radius³ at construction (0, 100, 800, 2700, ...). Radius is class metadata, fixed for the ant's lifetime.
+**Sensing (fresh, square radius, ignores walls):** seven read-only arrays indexed by relative coordinates, e.g. `food[-2,1]` or `food[[0],r1]`. Each offset is a literal, constant, register or private-memory reference, with no nested tile arrays. Both components must be integers in [-radius, radius]; literal violations are assembly errors, computed violations fault. A blind ant (radius 0) reads only (0,0), so `food[0,0]` reads the current tile even without sensing neighbors; outside-map tiles use OUTSIDE and zero food/TTL. All reads observe start-of-cycle state, not an event history. Increased radius costs 100·radius³ at construction (0, 100, 800, 2700, ...). Radius is class metadata, fixed for the ant's lifetime.
 
 | FIELD (bare in queries) | Array read | Value |
 |---|---|---|
@@ -194,8 +194,8 @@ to the class radius, must be integral in [0, radius], and may be dynamic.
 Literal violations are assembly errors; computed violations fault. Search
 only in-world tiles, excluding (0,0); include rock, sand and ants unless
 filtered out. Consequently `within 0` always finds nothing; use
-`tile-energy` to inspect food here. Outside values can only be read with
-array indices, not found in queries. A bare `marks` predicate is true even
+`food[0,0]` to inspect food here (available even at radius 0). Outside values can only be read
+with array indices, not found in queries. A bare `marks` predicate is true even
 when absent (EMPTY is nonzero); use `ttls > 0` or `marks != EMPTY` to
 find marked tiles. Select the first row-major match for `find`; extrema also
 break ties row-major. No result: (0,0) or (0,0,EMPTY) respectively. EMPTY is a

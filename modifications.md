@@ -447,14 +447,15 @@ operation in scope.
 The ISA and colony migration are implemented. See the implementation report for tests, results and limitations.
 
 
-## Follow-up: move status and current-tile operand
+## Follow-up: move status and current-tile sensing
 
 The later author-approved ISA extension retains `move dx, dy` and adds
 `move dx, dy -> d`, mirroring `spawn`'s optional commit-time result (1 on
 actual movement, 0 on a valid unsuccessful attempt; no write on fault,
-unaffordability or removal). It also reserves the read-only live
-`tile-energy` operand, equal to `food[0,0]` at the start of the cycle.
-No `curr-tile` instruction or new opcode is introduced. The authoritative
+unaffordability or removal). The briefly introduced `tile-energy` operand
+was removed by author decision: `food[0,0]` already reads the current tile
+with no extra instruction or fee. No `curr-tile` instruction or new opcode
+is introduced. The authoritative
 syntax, all seven query FIELD names, and the updated action-result rules
-are in spec.md §§5–6. Stock colony sources use the new operand and compact
+are in spec.md §§5–6. Stock colony sources use the existing sensing arrays and compact
 loops; their instruction timing and construction costs can differ.

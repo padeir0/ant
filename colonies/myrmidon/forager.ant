@@ -10,7 +10,7 @@ loop:
     goto combat if r0
     mov energy -> r1
     goto park if r1 >= 2950
-    goto eat if tile-energy > 8
+    goto eat if food[0, 0] > 8
     mov 8 -> r1
     mov 4 -> r3
     goto next0 if tags[-1, -1]

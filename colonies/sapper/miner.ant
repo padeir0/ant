@@ -89,7 +89,7 @@ turn:
 
 ; ---- food: own tile, then the 8 neighbours, then the radius-2 ring ----
 scan:
-    goto eat if tile-energy
+    goto eat if food[0,0]
     goto near_nw if food[-1,-1]
 back_nw:
     goto near_n if food[0,-1]

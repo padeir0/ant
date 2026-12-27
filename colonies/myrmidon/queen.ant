@@ -18,7 +18,7 @@ loop:
 
 ; Skip harvests whose net gain is too small.
 harvest_test:
-    goto eat if tile-energy > 8
+    goto eat if food[0, 0] > 8
     goto hatch_test
 eat:
     harvest

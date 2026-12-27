@@ -11,7 +11,7 @@ loop:
     goto hungry if r4 > r1
     goto combat
 hungry:
-    goto eat if tile-energy >= 6
+    goto eat if food[0, 0] >= 6
     goto combat
 eat:
     harvest
@@ -19,7 +19,7 @@ eat:
     goto more if r4 > r1
     goto combat
 more:
-    goto eat if tile-energy >= 6
+    goto eat if food[0, 0] >= 6
 combat:
     goto pressure_top-left if tags[-1, -1] == r2
     goto pressure_top if tags[0, -1] == r2
@@ -106,7 +106,7 @@ nav_stride:
     goto nav_done if tags[r2, r3]
     move r2, r3 -> r0
     goto nav_done if r0 == 0
-    goto nav_done if tile-energy
+    goto nav_done if food[0, 0]
     sub r4, 1 -> r4
     goto nav_stride if r4
     goto nav_done

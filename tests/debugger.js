@@ -54,10 +54,10 @@ async function post(route,value){
   assert(child);assert.equal(Debugger.inspect(captured,frame,child.id).source.file,'different-file.ant');
   assert.equal(Debugger.inspect(captured,frame,child.id).line,4);
   frame=await post('step',1);assert.equal(Debugger.inspect(captured,frame,child.id).ant.registers[2],9);
-  // The new read-only operand and actual movement result are observable in
+  // The current tile food read and actual movement result are observable in
   // the same live registers used by Campaign and Sandbox debugging.
   const statusMap='antmap 1\nfood a 30\nmap:\n0a.1\n....\nat 0 0 12\n';
-  const mover=['move-status','queen','queen.ant','.class queen\n.size 100\n.memory 1\nmov tile-energy -> r0\nmove 1,0 -> r1\nmov tile-energy -> r2\nmove 0,0 -> [0]\nloop: goto loop\n'];
+  const mover=['move-status','queen','queen.ant','.class queen\n.size 100\n.memory 1\nmov food[0,0] -> r0\nmove 1,0 -> r1\nmov food[0,0] -> r2\nmove 0,0 -> [0]\nloop: goto loop\n'];
   frame=await post('start',['move-status',statusMap,'40','',mover,opponent]);
   const unit=()=>frame.ants.find(a=>a.team===0);
   frame=await post('step',1);assert.equal(unit().registers[0],12);

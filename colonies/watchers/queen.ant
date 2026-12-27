@@ -19,7 +19,7 @@ loop:
     goto hungry if r4 > r1
     goto combat
 hungry:
-    goto eat if tile-energy >= 6
+    goto eat if food[0, 0] >= 6
     goto combat
 eat:
     harvest
@@ -27,7 +27,7 @@ eat:
     goto more if r4 > r1
     goto combat
 more:
-    goto eat if tile-energy >= 6
+    goto eat if food[0, 0] >= 6
 combat:
     find enemies within 1 -> [0], [1]
     or [0], [1] -> r0
@@ -83,7 +83,7 @@ hatch_coord:
     sub [1], 1 -> [1]
     spawn coordinator, [0], [1]
     mov 0 -> r6
-    goto loop if tile-energy
+    goto loop if food[0, 0]
     goto aid_or_seek
 try_worker:
     goto hatch_worker if r1 > TUNE_WORKER_RESERVE
@@ -96,7 +96,7 @@ hatch_worker:
     sub [1], 1 -> [1]
     spawn worker, [0], [1]
     add r6, 1 -> r6
-    goto loop if tile-energy
+    goto loop if food[0, 0]
     goto aid_or_seek
 aid_or_seek:
 seek:
@@ -212,7 +212,7 @@ nav_stride:
     goto nav_done if tags[r2, r3]
     move r2, r3 -> r0
     goto nav_done if r0 == 0
-    goto nav_done if tile-energy
+    goto nav_done if food[0, 0]
     goto nav_done if food[-1, 0]
     goto nav_done if food[1, 0]
     sub r4, 1 -> r4

@@ -311,10 +311,10 @@ static void g_test_moveResult(void) {
   /* Destination is resolved before moving, including special operands
      used as dynamic private-memory indices. */
   a=g_test_colony(&cfg,".class queen\n.size 100\n.memory 2\n"
-    "move 1,0 -> [tile-energy]\nloop: goto loop\n");
-  s=g_test_game(&cfg,&a,&b);q=s->ants[0];s->w.energy[0]=1;
+    "move 1,0 -> [pos-x]\nloop: goto loop\n");
+  s=g_test_game(&cfg,&a,&b);q=s->ants[0];
   q->mem[0]=9;q->mem[1]=9;antEngine_tick(s);
-  assert(q->tile==1 && q->mem[0]==9 && q->mem[1]==1 && !s->faults);
+  assert(q->tile==1 && q->mem[0]==1 && q->mem[1]==9 && !s->faults);
   antEngine_free(s); antAsm_free(&a);
 
   a=g_test_colony(&cfg,".class queen\n.size 100\n.memory 0\nmove 1,0 -> r0\n");
@@ -346,19 +346,22 @@ static void g_test_moveResult(void) {
   antEngine_free(s);antAsm_free(&a);antAsm_free(&b);
 }
 
-static void g_test_tileEnergy(void) {
+static void g_test_currentFood(void) {
   Config cfg; antConfig_init(&cfg,antConfig_MAP_RICH_CAVE,NULL);
-  g_test_reject(&cfg,"mov 1 -> tile-energy");
-  g_test_reject(&cfg,"set TILE-ENERGY if 1");
-  g_test_reject(&cfg,".const tile-energy 5\nmov 1 -> r0");
-  g_test_reject(&cfg,".tune TILE-ENERGY 1 0 2 1\nmov 1 -> r0");
-  g_test_reject(&cfg,"tile-energy: goto tile-energy");
+  /* Removed as a built-in, not a new reserved word. */
+  g_test_reject(&cfg,"mov tile-energy -> r0");
+  g_test_reject(&cfg,"mov TILE-ENERGY -> r0");
+  g_test_reject(&cfg,"mov 1 -> food[0,0]");
   g_test_reject(&cfg,"argmax tile-energy within 0 -> r0,r1,r2");
+  Colony named=g_test_colony(&cfg,".class queen\n.size 100\n.memory 0\n"
+    ".const tile-energy 5\nmov tile-energy -> r0\n");
+  assert(named.classes[0].code[0].a[0].kind==antAsm_V_IMM && named.classes[0].code[0].a[0].value==5);
+  antAsm_free(&named);
   Colony a=g_test_colony(&cfg,".class queen\n.size 100\n.memory 32\n.radius 0\n"
-    "mov tile-energy -> r0\nmov food[0,0] -> r1\nset r2 if TILE-ENERGY == r1\n"
-    "move 1,0 -> r7\nmov tile-energy -> r3\nharvest\nsub tile-energy,20 -> r4\n"
-    "mov 42 -> [tile-energy]\nmov [tile-energy] -> r5\nmov tile-energy -> r6\n"
-    "deposit 0,0,7\nmov tile-energy -> r7\nloop: goto loop\n");
+    "mov food[0,0] -> r0\nmov food[0,0] -> r1\nset r2 if food[0,0] == r1\n"
+    "move 1,0 -> r7\nmov food[0,0] -> r3\nharvest\nsub food[0,0],20 -> r4\n"
+    "mov food[0,0] -> r6\nmov 42 -> [r6]\nmov [r6] -> r5\n"
+    "deposit 0,0,7\nmov food[0,0] -> r7\nloop: goto loop\n");
   Colony b=g_test_colony(&cfg,".class queen\n.size 100\n.memory 0\nloop: goto loop\n");
   Sim *s=g_test_game(&cfg,&a,&b);Ant *q=s->ants[0];s->w.energy[0]=10;
   antEngine_tick(s);antEngine_tick(s);antEngine_tick(s);
@@ -375,7 +378,7 @@ static void g_test_tileEnergy(void) {
 static void g_test_queryFields(void) {
   Config cfg;antConfig_init(&cfg,antConfig_MAP_RICH_CAVE,NULL);
   Colony a=g_test_colony(&cfg,".class queen\n.size 100\n.memory 0\n.radius 3\n"
-    "argmax food where food > tile-energy -> r0,r1,r2\n"
+    "argmax food where food > food[0,0] -> r0,r1,r2\n"
     "argmax tags -> r0,r1,r2\nargmax obstacles -> r0,r1,r2\n"
     "argmax friends -> r0,r1,r2\nargmax enemies -> r0,r1,r2\n"
     "argmax marks where ttls > 0 -> r0,r1,r2\n"
@@ -399,7 +402,7 @@ static void g_test_queryFields(void) {
 
 int main(void) {
   g_test_isa21(); g_test_spawnResult(); g_test_spawnFailure();
-  g_test_moveResult(); g_test_tileEnergy(); g_test_queryFields();
+  g_test_moveResult(); g_test_currentFood(); g_test_queryFields();
   g_test_language();g_test_radius();g_test_messages();g_test_actions();g_test_budget();g_test_tunables();g_test_engine();g_test_snapshot();
   assert(antCampaign_unlocked(0,1)&&!antCampaign_unlocked(0,2));
   puts("core tests passed");return 0;

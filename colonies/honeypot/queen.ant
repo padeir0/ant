@@ -29,7 +29,7 @@ wait:
     sub [2], 1 -> [2]
 ; harvest under own feet, otherwise walk
 feed:
-    goto walk if tile-energy < MINFOOD
+    goto walk if food[0, 0] < MINFOOD
     goto walk if r1 > 15160
     harvest
     goto loop

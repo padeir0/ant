@@ -128,7 +128,6 @@ static inline double i_antEngine_get(Vm *v, const Operand *o) {
     case antAsm_V_ENERGY: return v->a->energy;
     case antAsm_V_POSX: return v->x;
     case antAsm_V_POSY: return v->y;
-    case antAsm_V_TILEENERGY: return w->energy[v->a->tile];
     case antAsm_V_MEM: { int i = i_antEngine_address(v, o); return v->p->fault ? 0 : v->a->mem[i]; }
     default: break;
   }

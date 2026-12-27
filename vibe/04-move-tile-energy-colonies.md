@@ -1,6 +1,6 @@
 # Stage 04 — Movement status, tile energy and colony simplification
 
-Base: 4997489dfb4f7f44f130a30d8ddac6d8d62984ac plus stages 01–03; synthetic isolated baseline 458c8b32b65809257799f8e7e839c779598db412. Decisions D04-1 through D04-4 confirmed by the author's follow-ups; spec.md §§5–6 is authoritative.
+Base: 4997489dfb4f7f44f130a30d8ddac6d8d62984ac plus stages 01–03; synthetic isolated baseline 458c8b32b65809257799f8e7e839c779598db412. Decisions D04-1 through D04-4 confirmed by the author's follow-ups; spec.md §§5–6 is authoritative. **Historical stage: D04-2 and the operand substitutions/highlighting in D04-3/D04-4 were superseded by stage 05.** The movement result, FIELD documentation and structural colony refactors remain.
 
 - D04-1: `move dx, dy [-> d]` mirrors spawn result semantics. Validate inputs and destination against start-of-cycle state; report actual success at commit, 0 on a valid failed attempt including self, wall, outside and occupancy/contest. Faults, unaffordability and removal write nothing. Comatose surviving movers still commit. Keep old syntax, fees, timing and priority.
 - D04-2: `tile-energy` is case-insensitive, read-only live ground energy under the ant, including radius-zero ants; no separate curr-tile opcode. Reserve its name like energy/pos-x/pos-y, allow it anywhere a scalar register read is legal, no new storage.

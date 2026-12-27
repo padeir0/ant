@@ -4,8 +4,8 @@
 .radius 1
 loop:
     argmax food where tags == GROUND within 1 -> [0], [1], r0
-    goto nearby if tile-energy <= 0
-    goto eat if tile-energy >= r0
+    goto nearby if food[0,0] <= 0
+    goto eat if food[0,0] >= r0
 nearby:
     goto roam if r0 <= 0
     move [0], [1]

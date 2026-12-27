@@ -90,7 +90,7 @@ feed:
     goto fed if r7 < 4075
     goto rest
 fed:
-    goto eat if tile-energy >= MIN_FOOD
+    goto eat if food[0,0] >= MIN_FOOD
     friend-count -> r0
     goto rest if r0
     goto nearby

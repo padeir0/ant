@@ -107,7 +107,7 @@ flee:
     mov 0 -> [3]
     goto move
 eat_check:
-    goto food_here if tile-energy > 5
+    goto food_here if food[0, 0] > 5
     goto local
 food_here:
     mov 1 -> [3]
@@ -355,7 +355,7 @@ queen_trail:
     goto after_move
 after_move:
     goto main if [3]
-    goto main if tile-energy
+    goto main if food[0, 0]
     goto main if food[-1, -1]
     goto main if food[0, -1]
     goto main if food[1, -1]

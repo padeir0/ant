@@ -20,7 +20,7 @@ peace:
     goto refill if r7 < FULL
     goto production
 refill:
-    goto eat if tile-energy >= MIN_FOOD
+    goto eat if food[0,0] >= MIN_FOOD
 production:
     goto forage
 contact:

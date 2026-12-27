@@ -138,7 +138,7 @@ function highlight(){
     let last=0,output='';
     for(const m of line.matchAll(token)){
       output+=escapeHtml(line.slice(last,m.index));
-      const cls=/^[;#]/.test(m[0])?'comment':m[0].startsWith('.')?'directive':m[0].endsWith(':')?'label':/^(?:r[0-7]|energy|pos-x|pos-y|tile-energy)$/i.test(m[0])?'register':/^[-+]?\d/.test(m[0])?'number':assets.opcodes.includes(m[0].toLowerCase())?'op':'';
+      const cls=/^[;#]/.test(m[0])?'comment':m[0].startsWith('.')?'directive':m[0].endsWith(':')?'label':/^(?:r[0-7]|energy|pos-x|pos-y)$/i.test(m[0])?'register':/^[-+]?\d/.test(m[0])?'number':assets.opcodes.includes(m[0].toLowerCase())?'op':'';
       output+=cls?'<span class="tok-'+cls+'">'+escapeHtml(m[0])+'</span>':escapeHtml(m[0]);last=m.index+m[0].length;
     }
     return '<span class="source-line" data-source-line="'+(i+1)+'">'+output+escapeHtml(line.slice(last))+'</span>';

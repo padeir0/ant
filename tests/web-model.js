@@ -25,7 +25,8 @@ const rows=Docs.groups.flatMap(([,r])=>r);
 assert.deepEqual(rows.map(r=>r[0]).sort(),[...assets.opcodes].sort(),'Documentation covers every opcode');
 const spatialFields=['food','tags','obstacles','friends','enemies','marks','ttls'];
 for(const field of spatialFields)assert(Docs.intro.includes('<th>'+field+'</th>'),'Missing FIELD '+field);
-assert(Docs.intro.includes('<th>tile-energy</th>'),'Missing tile-energy documentation');
+assert(Docs.intro.includes('food[0,0]'),'Missing current-tile food documentation');
+assert(!Docs.intro.includes('tile-energy'),'Removed operand appears in Docs');
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'ant-docs-'));
 try{
   fs.writeFileSync(path.join(temp,'colony.json'),JSON.stringify({id:'docs',queen:'queen',files:['queen.ant','worker.ant']}));

@@ -9,7 +9,7 @@ loop:
     goto eat if r1 < 1150
     goto loop
 eat:
-    goto harvest_now if tile-energy >= MIN_FOOD
+    goto harvest_now if food[0,0] >= MIN_FOOD
     goto loop
 harvest_now:
     harvest

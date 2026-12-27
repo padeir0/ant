@@ -14,7 +14,7 @@ Read this file first, then the relevant sections of [spec.md](spec.md) and [styl
 ## Develop and evaluate a colony
 
 1. Copy a colony to an independent directory and give it a unique manifest ID for match/tournament comparisons. Read its queen and relevant worker(s); do not change rules to improve a colony.
-2. `./ant check PATH` catches language errors and reports class sizes and spawn costs. Use `mov` for register, array and private-memory operands; no load/store. Read `energy`, `pos-x`, `pos-y`, `tile-energy` (food here) as live special registers. Use `set d if CONDITION` and conditional `goto` with comparisons; `and`/`or` are logical. Use `argmax`/`argmin`/`find` for neighborhood queries, `rand-dir` for adjacent headings, and `move dx, dy -> d` / `spawn CLASS, dx, dy -> d` for actual commit status. Use `CAPACITY`, `SPAWN_COST(CLASS)` and fee constants instead of guessing costs. Tiles use `food[dx,dy]` etc. Set `.radius R` explicitly; omitted means blind. Actions take adjacent offset pairs. Each instruction consumes a cycle even when free. Large programs raise spawn cost.
+2. `./ant check PATH` catches language errors and reports class sizes and spawn costs. Use `mov` for register, array and private-memory operands; no load/store. Read `energy`, `pos-x`, `pos-y` as live special registers; read `food[0,0]` for ground energy here. Use `set d if CONDITION` and conditional `goto` with comparisons; `and`/`or` are logical. Use `argmax`/`argmin`/`find` for neighborhood queries, `rand-dir` for adjacent headings, and `move dx, dy -> d` / `spawn CLASS, dx, dy -> d` for actual commit status. Use `CAPACITY`, `SPAWN_COST(CLASS)` and fee constants instead of guessing costs. Tiles use `food[dx,dy]` etc. Set `.radius R` explicitly; omitted means blind. Actions take adjacent offset pairs. Each instruction consumes a cycle even when free. Large programs raise spawn cost.
 3. Run a controlled match:
    `./ant match A B --maps maps/open-harvest.antmap --seeds probe --seat 0 --json -`.
    Reverse the seat with `--seat 1`. Use `--cycles N` for quick probes; verify with full map durations. Results include per-team fees, faults, births and energy.
@@ -34,3 +34,13 @@ Read this file first, then the relevant sections of [spec.md](spec.md) and [styl
 ## Engine changes
 
 Use the header-only C namespaces and allocators, avoid new global state in src, avoid per-cycle allocation, maintain deterministic observations and commit order. Run `make test` (GCC/Clang matrix, core, integration and tuner). When changing engine or browser code also run `./rebuild && node tests/wasm.js`; GitHub Pages builds from the same source. Test behavior on an isolated copy before modifying the primary roster. See [bench/tuning.md](bench/tuning.md) for MVP calibration evidence.
+
+
+### ISA change review
+
+Before proposing or implementing a language extension, check the current spec
+and assembler for an equivalent operation. If existing syntax already provides
+the same behavior at the same cycle/fee cost, show that syntax and challenge
+the proposal instead of adding an alias. Only reconsider with an explicit
+author-approved, concrete semantic or execution-cost benefit. In particular,
+use `food[0,0]` for current-tile energy; no additional operand is needed.
