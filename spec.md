@@ -80,8 +80,8 @@ refuel:
 - One instruction per line; `;` or `#` comments; `label:` may precede an instruction. Falling off the end wraps to the start.
 - Class, label and constant names are case-sensitive; opcodes and registers are not.
 - `.tune NAME INITIAL MIN MAX STEP` declares a colony-wide read-only numeric constant, available in every class regardless of declaration order. Names must be unique and cannot collide with builtins, registers, labels or constants. STEP > 0; INITIAL and MAX lie on the finite grid starting at MIN. At most 128 parameters, 1,000,001 points per grid. Tunables substitute as immediate operands (including array indices and memory addresses), not class metadata. The native tuner searches these grids without changing VM semantics.
-- **Value operand:** literal, constant, `r0`–`r7`, `energy`, `pos-x`, `pos-y`, a read-only tile array with two offsets, or `[x]` memory (x = literal, constant or register; no nesting or arithmetic).
-- **Special registers:** `energy`, `pos-x`, `pos-y` are read-only, case-insensitive live start-of-cycle values (absolute position), valid anywhere a register may be read, including indices. They cost no extra instruction, fee or memory; writes are assembly errors. To retain a sample, copy with `mov`.
+- **Value operand:** literal, constant, `r0`–`r7`, `energy`, `pos-x`, `pos-y`, `tile-energy`, a read-only tile array with two offsets, or `[x]` memory (x = literal, constant or register; no nesting or arithmetic).
+- **Special registers:** `energy` (ant energy), `pos-x`, `pos-y` (absolute position), and `tile-energy` (ground energy directly under the ant, identical to `food[0,0]`) are read-only, case-insensitive live start-of-cycle values, valid anywhere a register may be read, including indices. They are not compile-time constants; `tile-energy` is available even at radius 0. They cost no extra instruction, fee or memory; writes are assembly errors. To retain a sample, copy with `mov`.
 - **Destination:** `r0`–`r7` or `[x]`. Multiple destinations must be distinct.
 - All inputs and addresses are read before any write.
 - Faults: address out of range, non-finite result, invalid offset or operand. Static errors are rejected at assembly.
@@ -147,7 +147,7 @@ Coordinates increase rightward (x) and downward (y). Tile arrays and physical ac
 | `dirTo x1, y1, x2, y2 -> dx, dy` | Componentwise sign of target minus source (one-tile step, not pathfinding) |
 | `colinear x1, y1, x2, y2, tol -> d` | 1 if absolute determinant ≤ tol (tol ≥ 0) |
 | `clamp v, lo, hi -> d` | Bound v; fault if lo > hi |
-| `move dx, dy` | Step to an empty unblocked tile; (0,0) is a paid no-op |
+| `move dx, dy [-> d]` | Step to an empty unblocked tile; optional flag 1 on actual movement, 0 on attempted failure |
 | `harvest` | Take ground energy under self |
 | `deposit dx, dy, a` | Give `a` (integer ≥ 0) to the ant there; to the ground if empty or (0,0) |
 | `attack dx, dy` | Steal from an adjacent ant, friend or foe; removes a comatose one |
@@ -158,34 +158,46 @@ Coordinates increase rightward (x) and downward (y). Tile arrays and physical ac
 | `send a` | Broadcast a number (not `EMPTY`) |
 | `recv -> x, y, a` | Pop a message with sender position; empty gives (-1, -1, EMPTY) |
 
-Optional spawn result: input and destination addresses are validated against
+Optional move/spawn results: input and destination addresses are validated against
 the start-of-cycle state; a valid affordable attempt writes its result at
-action commit, after contest priority is determined. A blocked/occupied/self/
-outside tile, cap or insufficient construction funds yields 0; a created child
-yields 1. Operand faults, unaffordable attempt fees, and removed parents
-produce no result write. Comatose surviving parents retain results.
-Attempt fees and construction pricing remain unchanged.
+action commit, after contest priority is determined. For `move`, a blocked,
+occupied, outside or self tile yields 0 (including the paid (0,0) no-op);
+an actual change of tile yields 1. For `spawn`, those failures, reaching
+the population cap or insufficient construction funds yield 0; a created
+child yields 1. Commit-time occupancy is authoritative, including contests
+and tiles vacated earlier in the same cycle. Operand faults, unaffordable
+attempt fees, and removed actors produce no result write. Comatose surviving
+actors retain results. Attempt fees and construction pricing remain unchanged.
+Omitting the optional destination preserves existing instruction behavior.
 
 ## 6. Perception and communication
 
 **Sensing (fresh, square radius, ignores walls):** seven read-only arrays indexed by relative coordinates, e.g. `food[-2,1]` or `food[[0],r1]`. Each offset is a literal, constant, register or private-memory reference, with no nested tile arrays. Both components must be integers in [-radius, radius]; literal violations are assembly errors, computed violations fault. A blind ant (radius 0) reads only (0,0); outside-map tiles use OUTSIDE and zero food/TTL. All reads observe start-of-cycle state, not an event history. Increased radius costs 100·radius³ at construction (0, 100, 800, 2700, ...). Radius is class metadata, fixed for the ant's lifetime.
 
-| Array | Value |
-|---|---|
-| `food[i]` | Ground energy, 0 outside |
-| `tags[i]` | GROUND, FRIEND (including self), ENEMY, ROCK, OUTSIDE, SAND |
-| `obstacles[i]` | 0, ROCK, OUTSIDE or SAND |
-| `friends[i]`, `enemies[i]` | 0 or 1 |
-| `marks[i]` | Mark value, EMPTY if absent |
-| `ttls[i]` | Remaining lifetime or 0 |
+| FIELD (bare in queries) | Array read | Value |
+|---|---|---|
+| `food` | `food[dx,dy]` | Ground energy, 0 outside |
+| `tags` | `tags[dx,dy]` | GROUND=0, FRIEND=1 (including self), ENEMY=2, ROCK/OBSTACLE=3, OUTSIDE=4, SAND=5 |
+| `obstacles` | `obstacles[dx,dy]` | 0 for non-obstacles, ROCK=3, OUTSIDE=4 or SAND=5 |
+| `friends` | `friends[dx,dy]` | 1 for friendly ant (including self), 0 otherwise |
+| `enemies` | `enemies[dx,dy]` | 1 for enemy ant, 0 otherwise |
+| `marks` | `marks[dx,dy]` | Mark value, EMPTY if absent |
+| `ttls` | `ttls[dx,dy]` | Remaining mark lifetime or 0 |
 
-**Spatial queries:** `FIELD` is a bare tile array name (one of the seven
-above). A predicate is a field nonzero test or `FIELD COMPARISON VALUE`,
+**Spatial queries:** `FIELD` is exactly one of the seven bare names above:
+`food`, `tags`, `obstacles`, `friends`, `enemies`, `marks`, `ttls`.
+These names are case-insensitive. They may be used as the field of `argmax`/`argmin` and on the
+left of a `where`/`find` predicate. A predicate is a field nonzero test
+or `FIELD COMPARISON VALUE`,
 where VALUE is an ordinary scalar operand evaluated once. Radius R defaults
 to the class radius, must be integral in [0, radius], and may be dynamic.
 Literal violations are assembly errors; computed violations fault. Search
 only in-world tiles, excluding (0,0); include rock, sand and ants unless
-filtered out. Select the first row-major match for `find`; extrema also
+filtered out. Consequently `within 0` always finds nothing; use
+`tile-energy` to inspect food here. Outside values can only be read with
+array indices, not found in queries. A bare `marks` predicate is true even
+when absent (EMPTY is nonzero); use `ttls > 0` or `marks != EMPTY` to
+find marked tiles. Select the first row-major match for `find`; extrema also
 break ties row-major. No result: (0,0) or (0,0,EMPTY) respectively. EMPTY is a
 numeric field value and can be a legitimate selected value (use coordinates
 to distinguish). Queries are observations, not actions; they do not reserve
@@ -196,7 +208,8 @@ the existing seeded integer in [0,8) to row-major adjacent offsets.
 ```asm
 argmax food where tags == GROUND within 1 -> r0, r1, r2
 goto wander if r2 <= 0
-move r0, r1
+move r0, r1 -> r3
+; r3 is 1 only if the ant actually moved
 ```
 
 Marks have no owner. Summaries cover the entire sensing square; counts exclude the observer and totals/mark searches include the center. Each instruction still takes one cycle. Summary instructions and direct array reads have zero base fee. Use `mov` for private memory transfers.

@@ -9,7 +9,7 @@
 loop:
     mov energy -> r0
     set r1 if r0 < r4
-    set r2 if food[0, 0] > r5
+    set r2 if tile-energy > r5
     and r1, r2 -> r1
     goto eat if r1
     rand r6 -> r3

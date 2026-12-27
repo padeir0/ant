@@ -7,7 +7,7 @@
 
 typedef enum {
   antAsm_V_IMM, antAsm_V_REG, antAsm_V_MEM, antAsm_V_NENERGY, antAsm_V_NTAGS, antAsm_V_NMARK, antAsm_V_NTTL,
-  antAsm_V_NOBSTACLE, antAsm_V_NFRIEND, antAsm_V_NENEMY, antAsm_V_ENERGY, antAsm_V_POSX, antAsm_V_POSY
+  antAsm_V_NOBSTACLE, antAsm_V_NFRIEND, antAsm_V_NENEMY, antAsm_V_ENERGY, antAsm_V_POSX, antAsm_V_POSY, antAsm_V_TILEENERGY
 } Kind;
 
 typedef enum { antAsm_C_TRUTH, antAsm_C_EQ, antAsm_C_NE, antAsm_C_LT, antAsm_C_LE, antAsm_C_GT, antAsm_C_GE } AntComparison;
@@ -104,6 +104,7 @@ static inline int i_antAsm_special(const char *s) {
   if(i_antAsm_eq(s,"energy")) return antAsm_V_ENERGY;
   if(i_antAsm_eq(s,"pos-x")) return antAsm_V_POSX;
   if(i_antAsm_eq(s,"pos-y")) return antAsm_V_POSY;
+  if(i_antAsm_eq(s,"tile-energy")) return antAsm_V_TILEENERGY;
   return 0;
 }
 static inline int i_antAsm_reserved(const char *s) {
@@ -485,11 +486,12 @@ static inline int i_antAsm_encode(i_AntAsm *a, Instr *in, char *rest, int ncode)
     in->nargs=(uint8_t)(condition!=NULL);
     return !condition || i_antAsm_condition(a,condition,in,0);
   }
-  if(in->op==antConfig_OP_SPAWN) {
+  if(in->op==antConfig_OP_SPAWN || in->op==antConfig_OP_MOVE) {
     char *arrow=strstr(rest,"->");
     if(arrow) {
       *arrow=0;
-      if(strstr(arrow+2,"->") || !i_antAsm_dest(a,i_antAsm_trim(arrow+2),&in->a[2])) return 0;
+      if(strstr(arrow+2,"->")) return i_antAsm_error(a,"expected at most one ->");
+      if(!i_antAsm_dest(a,i_antAsm_trim(arrow+2),&in->a[2])) return 0;
       in->nargs=3;
     } else in->nargs=2;
   }
@@ -497,7 +499,7 @@ static inline int i_antAsm_encode(i_AntAsm *a, Instr *in, char *rest, int ncode)
   switch(in->op) {
     case antConfig_OP_HARVEST: if(count==0) return 1; break;
     case antConfig_OP_MOVE: case antConfig_OP_ATTACK:
-      if(count==2) { in->nargs=2; return i_antAsm_step(a,x[0],&in->a[0]) && i_antAsm_step(a,x[1],&in->a[1]); } break;
+      if(count==2) { if(in->op==antConfig_OP_ATTACK) in->nargs=2; return i_antAsm_step(a,x[0],&in->a[0]) && i_antAsm_step(a,x[1],&in->a[1]); } break;
     case antConfig_OP_SEND:
       if(count==1) { in->nargs=1; return i_antAsm_value(a,x[0],&in->a[0]); } break;
     case antConfig_OP_MARK:

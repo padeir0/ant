@@ -46,7 +46,7 @@ typedef struct {
   int affordable, ip, nw, popInbox;
   struct { uint8_t mem; int index; double v; } w[3];          /* recv and mark summaries write three */
   int act;                 /* opcode of the world action, or -1 */
-  int x, y, toX, toY, classIndex, spawnDest, spawnMem;
+  int x, y, toX, toY, classIndex, resultDest, resultMem;
   double value, ttl;
   const char *fault;
 } Pending;
@@ -128,6 +128,7 @@ static inline double i_antEngine_get(Vm *v, const Operand *o) {
     case antAsm_V_ENERGY: return v->a->energy;
     case antAsm_V_POSX: return v->x;
     case antAsm_V_POSY: return v->y;
+    case antAsm_V_TILEENERGY: return w->energy[v->a->tile];
     case antAsm_V_MEM: { int i = i_antEngine_address(v, o); return v->p->fault ? 0 : v->a->mem[i]; }
     default: break;
   }
@@ -229,7 +230,7 @@ static inline void i_antEngine_evaluate(const Sim *s, const Ant *ant, Pending *p
   const Instr *in = &ant->cls->code[ant->ip];
   const Config *c = &s->c;
   Vm v = { s, ant, p, ant->tile % s->w.width, ant->tile / s->w.width };
-  p->fault = NULL; p->nw = 0; p->popInbox = 0; p->act = -1; p->spawnDest=-1;
+  p->fault = NULL; p->nw = 0; p->popInbox = 0; p->act = -1; p->resultDest=-1;
   double ttl = 0, fee;
   int validTtl = 1;
   const char *ttlFault = NULL;
@@ -343,7 +344,7 @@ static inline void i_antEngine_evaluate(const Sim *s, const Ant *ant, Pending *p
       } else OUT(1,valueRand);
       break;
     }
-    case antConfig_OP_MOVE: case antConfig_OP_ATTACK: dx=i_antEngine_getStep(&v,&in->a[0]); dy=i_antEngine_getStep(&v,&in->a[1]); action = 1; break;
+    case antConfig_OP_ATTACK: dx=i_antEngine_getStep(&v,&in->a[0]); dy=i_antEngine_getStep(&v,&in->a[1]); action = 1; break;
     case antConfig_OP_HARVEST: action = 1; break;
     case antConfig_OP_MARK:
       if (ttlFault) p->fault = ttlFault;
@@ -359,11 +360,11 @@ static inline void i_antEngine_evaluate(const Sim *s, const Ant *ant, Pending *p
       value = A(2);
       if (!p->fault && (value != floor(value) || value < 0 || value > antConfig_MAXSAFE)) p->fault = "Deposit amount must be a nonnegative safe integer";
       dx=i_antEngine_getStep(&v,&in->a[0]); dy=i_antEngine_getStep(&v,&in->a[1]); action = 1; break;
-    case antConfig_OP_SPAWN:
+    case antConfig_OP_MOVE: case antConfig_OP_SPAWN:
       dx=i_antEngine_getStep(&v,&in->a[0]); dy=i_antEngine_getStep(&v,&in->a[1]);
       if(in->nargs==3) {
-        p->spawnMem=in->a[2].kind==antAsm_V_MEM;
-        p->spawnDest=p->spawnMem?i_antEngine_address(&v,&in->a[2]):in->a[2].index;
+        p->resultMem=in->a[2].kind==antAsm_V_MEM;
+        p->resultDest=p->resultMem?i_antEngine_address(&v,&in->a[2]):in->a[2].index;
       }
       action=1; break;
     default: break;
@@ -450,12 +451,18 @@ static inline void i_antEngine_transfer(Sim *s,Ant *from, Ant *to, double n) {
   i_antEngine_setEnergy(s,from, from->energy - n); i_antEngine_setEnergy(s,to, to->energy + n);
 }
 
+/* Result addresses are resolved against the start-of-cycle state.
+   Report the actual outcome only for an affordable, valid, surviving action. */
+static inline void i_antEngine_actionResult(const Pending *p, double value) {
+  if(p->resultDest>=0) {
+    if(p->resultMem) p->ant->mem[p->resultDest]=value;
+    else p->ant->reg[p->resultDest]=value;
+  }
+}
 static inline void i_antEngine_commitAction(Sim *s, const Pending *p) {
   World *w = &s->w;
   Ant *a = p->ant;
-  if(p->act==antConfig_OP_SPAWN && p->spawnDest>=0) {
-    if(p->spawnMem) a->mem[p->spawnDest]=0; else a->reg[p->spawnDest]=0;
-  }
+  if(p->act==antConfig_OP_SPAWN || p->act==antConfig_OP_MOVE) i_antEngine_actionResult(p,0);
   int i = antWorld_index(w, p->x, p->y);
   if(p->act==antConfig_OP_MOVE) i_antEngine_debug(s,antEngine_DEBUG_MOVE,a,0,a->tile,i,
       i>=0 && !w->blocked[i] && w->occupied[i]<0 && i!=a->tile,0);
@@ -466,6 +473,7 @@ static inline void i_antEngine_commitAction(Sim *s, const Pending *p) {
     case antConfig_OP_MOVE:
       if (i == a->tile || target) return;
       w->occupied[a->tile] = -1; w->occupied[i] = a->slot; a->tile = i; s->m.moves++; s->teamStats[a->team].metrics.moves++;
+      i_antEngine_actionResult(p,1);
       break;
     case antConfig_OP_HARVEST:
       amount = fmin(fmin(floor(s->c.harvest * size), w->energy[i]), size - a->energy);
@@ -503,9 +511,7 @@ static inline void i_antEngine_commitAction(Sim *s, const Pending *p) {
       if (a->energy < extra) return;
       Ant *child = i_antEngine_addAnt(s, a->team, p->classIndex, i, s->cycle + 1);
       if (child) {
-        if(p->spawnDest>=0) {
-          if(p->spawnMem) a->mem[p->spawnDest]=1; else a->reg[p->spawnDest]=1;
-        }
+        i_antEngine_actionResult(p,1);
         i_antEngine_setEnergy(s,a, a->energy - extra);
         s->m.spawns++; s->m.spawnOverhead += extra - child->cls->size;
         s->teamStats[a->team].metrics.spawns++; s->teamStats[a->team].metrics.spawnOverhead+=extra-child->cls->size;

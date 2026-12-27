@@ -42,21 +42,36 @@ Use `--seat 1` to reverse a match, `--cycles N` for a cap, `--set costs.move=5` 
 Ant 1.x and 2.0 assembly and opcode-specific rule overrides require migration; snapshots use ANTSNAP3 (older formats are rejected). Browser colonies use a new versioned storage key; old source remains in browser storage. Campaign progress and maps are retained. Map files are unchanged. The old stage-26 parity benchmark must be run on the Ant 1.x engine.
 
 The read-only registers `energy`, `pos-x`, `pos-y` replace the old state
-instructions. `set d if CONDITION` replaces the six comparison opcodes;
+instructions. `tile-energy` reads the ground energy under the ant (like
+`food[0,0]`, even at radius 0). It updates each cycle.
+`set d if CONDITION` replaces the six comparison opcodes;
 `goto` accepts the same comparisons, and `and`/`or` produce booleans.
 Spatial queries and random headings are native single-cycle operations:
 
 ```asm
 argmax food where tags == GROUND within 1 -> r0, r1, r2
 goto wander if r2 <= 0
-move r0, r1
+move r0, r1 -> r3               ; actual movement: 1 or 0
 ; spawn worker, r0, r1 -> r2      ; actual commit result, 0 or 1
 ```
 
+The optional `move` result is a register or memory destination, just like
+`spawn`; self, blocked, occupied and outside tiles return 0, including a
+lost movement contest. Legacy `move dx, dy` remains valid. Faults and
+unaffordable attempts leave the destination unchanged.
+Spatial query FIELD names are `food`, `tags`, `obstacles`, `friends`,
+`enemies`, `marks`, and `ttls` (see the field table in [spec.md](spec.md)).
+Queries exclude self, so use `tile-energy` instead of a radius-zero query.
 Use `find` for first matches, `argmin` for minima, `rand-dir` for a
 uniform adjacent direction, and built-in constants such as `CAPACITY`,
 `SPAWN_COST(worker)` and `FEE_MOVE`. See [spec.md](spec.md) for the complete
 syntax and [modifications.md](modifications.md) for the design and migration.
+
+The bundled colonies use these live operands and compact movement/search
+loops. Fewer instructions change construction costs and execution timing,
+so historical competition scores may differ. Existing browser drafts are
+preserved. Rebuild the native engine with `make all`; for static hosting,
+rebuild both assets and WebAssembly with `make dist` before deploying.
 
 ## Tune parameters
 

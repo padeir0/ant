@@ -210,7 +210,7 @@ feed:
     goto fed if r7 < 5575
     goto navigate
 fed:
-    goto eat if food[0,0] >= MIN_FOOD
+    goto eat if tile-energy >= MIN_FOOD
     mov 0 -> r0
     set r1 if obstacles[-1,-1] != 0
     add r0, r1 -> r0

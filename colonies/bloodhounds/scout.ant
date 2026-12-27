@@ -53,7 +53,7 @@ enemy_return:
 state:
     goto returning if [6]
     goto choose if [5] == 0
-    goto food if food[0, 0] > 5
+    goto food if tile-energy > 5
     goto choose
 food:
     mov energy -> r0
@@ -62,14 +62,14 @@ food:
     goto choose
 harvest_here:
     harvest
-    goto food if food[0, 0] > 5
+    goto food if tile-energy > 5
     mov energy -> r0
     goto empty_return if r0 >= TUNE_SCOUT_RETURN
     goto choose
 food_return:
     mov 2 -> [6]
     mov 4 -> [7]
-    goto fan if food[0, 0] > 180
+    goto fan if tile-energy > 180
     goto returning
 fan:
     mov 1 -> [12]
@@ -422,7 +422,7 @@ return_blocked:
     mov 0 -> [17]
     goto rest
 rest:
-    goto rest_eat if food[0, 0] > 5
+    goto rest_eat if tile-energy > 5
     mov 5 -> r0
 rest_wait:
     sub r0, 1 -> r0
@@ -495,7 +495,7 @@ restart:
     goto main if r0 > 210
     goto idle
 idle:
-    goto idle_eat if food[0, 0] > 5
+    goto idle_eat if tile-energy > 5
     mov energy -> r0
     goto main if r0 > 210
     goto idle

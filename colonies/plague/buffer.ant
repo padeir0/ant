@@ -8,7 +8,7 @@ loop:
     goto refill if r0 < 820
     goto loop
 refill:
-    goto eat if food[0,0] >= MIN_FOOD
+    goto eat if tile-energy >= MIN_FOOD
     goto loop
 eat:
     harvest

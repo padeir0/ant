@@ -22,7 +22,7 @@ loop:
 peace:
     mov energy -> r1
     goto birth if r1 > FULL
-    goto eat if food[0,0] > MIN_FOOD
+    goto eat if tile-energy > MIN_FOOD
 birth:
     goto cooldown if [3]
     goto breeding if r1 >= QUEEN_BIRTH

@@ -8,7 +8,7 @@
 loop:
     mov energy -> r0
     goto builder_after_eat if r0 >= 2470
-    goto builder_eat if food[0, 0] >= 6
+    goto builder_eat if tile-energy >= 6
     goto builder_after_eat
 builder_eat:
     harvest
@@ -83,7 +83,7 @@ forage:
     mov energy -> r0
     mov 2100 -> r1
     goto foodScan if r0 >= r1
-    goto loop if food[0, 0]
+    goto loop if tile-energy
 foodScan:
     goto foodNext_top-left if tags[-1, -1]
     goto food_top-left if food[-1, -1]

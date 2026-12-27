@@ -66,7 +66,7 @@ birth_next:
     mov BACKOFF -> [2]
 feed:
     goto loop if r7 >= 15480
-    goto eat if food[0,0] >= MIN_FOOD
+    goto eat if tile-energy >= MIN_FOOD
     goto food0 if food[-1,-1] >= MIN_FOOD
 next0:
     goto food1 if food[0,-1] >= MIN_FOOD

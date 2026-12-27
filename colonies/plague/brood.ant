@@ -85,7 +85,7 @@ feed:
     goto fed if r7 < 2975
     goto navigate
 fed:
-    goto eat if food[0,0] >= MIN_FOOD
+    goto eat if tile-energy >= MIN_FOOD
     goto nearby
 eat:
     harvest

@@ -6,7 +6,7 @@
 loop:
     mov energy -> r0
     goto loop if r0 >= 2990
-    goto eat if food[0, 0] > 5
+    goto eat if tile-energy > 5
     goto loop
 eat:
     harvest

@@ -275,8 +275,131 @@ static void g_test_spawnFailure(void) {
   antEngine_free(s);antAsm_free(&a);antAsm_free(&b);
 }
 
+static void g_test_moveResult(void) {
+  Config cfg; antConfig_init(&cfg,antConfig_MAP_RICH_CAVE,NULL);
+  g_test_reject(&cfg,"move 1,0 -> tile-energy");
+  g_test_reject(&cfg,"move 1,0 -> 1");
+  g_test_reject(&cfg,"move 1,0 -> r0,r1");
+  g_test_reject(&cfg,"move 1,0 ->");
+  g_test_reject(&cfg,"move 1,0 -> r0 -> r1");
+  g_test_reject(&cfg,"move 1,0 -> [1]");
+  g_test_reject(&cfg,"move 2,0 -> r0");
+  g_test_reject(&cfg,"attack 1,0 -> r0");
+  Colony a=g_test_colony(&cfg,".class queen\n.size 100\n.memory 2\n"
+    "move r0,0 -> r0\nmove 0,1 -> r1\nmove 1,0 -> [r7]\n"
+    "move 1,0 -> [0]\nmove 0,-1 -> r2\nmove 0,0 -> r3\n"
+    "move 1,1 -> r4\nmove 0,1 -> r4\nmove r5,0 -> r5\n"
+    "move -1,0 -> [r6]\nmove -1,0\nloop: goto loop\n");
+  Colony b=g_test_colony(&cfg,".class queen\n.size 100\n.memory 0\nloop: goto loop\n");
+  Sim *s=g_test_game(&cfg,&a,&b); Ant *q=s->ants[0];
+  int i=0; while(i<8) q->reg[i++]=9;
+  q->reg[0]=1; q->reg[7]=0; q->mem[0]=9;
+  antEngine_tick(s); assert(q->tile==1 && q->reg[0]==1);
+  antEngine_tick(s); assert(q->tile==1 && q->reg[1]==0); /* rock */
+  antEngine_tick(s); assert(q->tile==2 && q->mem[0]==1);
+  antEngine_tick(s); assert(q->tile==2 && q->mem[0]==0); /* sand */
+  antEngine_tick(s); assert(q->tile==2 && q->reg[2]==0); /* outside */
+  antEngine_tick(s); assert(q->tile==2 && q->reg[3]==0); /* self */
+  antEngine_tick(s); assert(q->tile==7 && q->reg[4]==1);
+  antEngine_tick(s); assert(q->tile==7 && q->reg[4]==0); /* occupied */
+  antEngine_tick(s); assert(q->tile==7 && q->reg[5]==9 && s->faults==1);
+  antEngine_tick(s); assert(q->tile==7 && q->mem[0]==0 && s->faults==2);
+  antEngine_tick(s); assert(q->tile==6 && s->m.moves==4);
+  assert(q->energy==100-11*antConfig_moveCost(100,&cfg));
+  antEngine_free(s); antAsm_free(&a);
+
+  /* Destination is resolved before moving, including special operands
+     used as dynamic private-memory indices. */
+  a=g_test_colony(&cfg,".class queen\n.size 100\n.memory 2\n"
+    "move 1,0 -> [tile-energy]\nloop: goto loop\n");
+  s=g_test_game(&cfg,&a,&b);q=s->ants[0];s->w.energy[0]=1;
+  q->mem[0]=9;q->mem[1]=9;antEngine_tick(s);
+  assert(q->tile==1 && q->mem[0]==9 && q->mem[1]==1 && !s->faults);
+  antEngine_free(s); antAsm_free(&a);
+
+  a=g_test_colony(&cfg,".class queen\n.size 100\n.memory 0\nmove 1,0 -> r0\n");
+  s=g_test_game(&cfg,&a,&b);q=s->ants[0];q->reg[0]=9;q->energy=1;
+  antEngine_tick(s); assert(q->tile==0 && q->reg[0]==9 && q->energy==0);
+  antEngine_free(s);
+  s=g_test_game(&cfg,&a,&b);q=s->ants[0];q->reg[0]=9;q->energy=antConfig_moveCost(100,&cfg);
+  antEngine_tick(s); assert(q->tile==1 && q->reg[0]==1 && q->energy==0);
+  antEngine_free(s);antAsm_free(&a);antAsm_free(&b);
+
+  /* Smaller ant wins a contested tile, even with a higher ID. */
+  a=g_test_colony(&cfg,".class queen\n.size 150\n.memory 0\nmove 1,0 -> r0\n");
+  b=g_test_colony(&cfg,".class queen\n.size 100\n.memory 0\nmove -1,0 -> r0\n");
+  World w; AntMapInfo info; char err[512];
+  assert(antMap_parse(stdAlloc_new(),"antmap 1\nmap:\n0.1\n...\n",err,sizeof err,&info,&w)==status_OK);
+  s=antEngine_new(stdAlloc_new(),&a,&b,&cfg,w,"move-status",err,sizeof err);assert(s);
+  q=s->ants[0];Ant *r=s->ants[1];q->reg[0]=9;r->reg[0]=9;
+  antEngine_tick(s);assert(q->tile==0 && q->reg[0]==0 && r->tile==1 && r->reg[0]==1);
+  assert(s->m.moves==1 && s->faults==0);
+  antEngine_free(s);antAsm_free(&a);antAsm_free(&b);
+
+  /* A tile vacated by a higher-priority ant is available at actual commit. */
+  a=g_test_colony(&cfg,".class queen\n.size 150\n.memory 0\nmove 1,0 -> r0\n");
+  b=g_test_colony(&cfg,".class queen\n.size 100\n.memory 0\nmove 1,0 -> r0\n");
+  assert(antMap_parse(stdAlloc_new(),"antmap 1\nmap:\n01.\n...\n",err,sizeof err,&info,&w)==status_OK);
+  s=antEngine_new(stdAlloc_new(),&a,&b,&cfg,w,"vacated",err,sizeof err);assert(s);
+  q=s->ants[0];r=s->ants[1];antEngine_tick(s);
+  assert(q->tile==1 && q->reg[0]==1 && r->tile==2 && r->reg[0]==1);
+  antEngine_free(s);antAsm_free(&a);antAsm_free(&b);
+}
+
+static void g_test_tileEnergy(void) {
+  Config cfg; antConfig_init(&cfg,antConfig_MAP_RICH_CAVE,NULL);
+  g_test_reject(&cfg,"mov 1 -> tile-energy");
+  g_test_reject(&cfg,"set TILE-ENERGY if 1");
+  g_test_reject(&cfg,".const tile-energy 5\nmov 1 -> r0");
+  g_test_reject(&cfg,".tune TILE-ENERGY 1 0 2 1\nmov 1 -> r0");
+  g_test_reject(&cfg,"tile-energy: goto tile-energy");
+  g_test_reject(&cfg,"argmax tile-energy within 0 -> r0,r1,r2");
+  Colony a=g_test_colony(&cfg,".class queen\n.size 100\n.memory 32\n.radius 0\n"
+    "mov tile-energy -> r0\nmov food[0,0] -> r1\nset r2 if TILE-ENERGY == r1\n"
+    "move 1,0 -> r7\nmov tile-energy -> r3\nharvest\nsub tile-energy,20 -> r4\n"
+    "mov 42 -> [tile-energy]\nmov [tile-energy] -> r5\nmov tile-energy -> r6\n"
+    "deposit 0,0,7\nmov tile-energy -> r7\nloop: goto loop\n");
+  Colony b=g_test_colony(&cfg,".class queen\n.size 100\n.memory 0\nloop: goto loop\n");
+  Sim *s=g_test_game(&cfg,&a,&b);Ant *q=s->ants[0];s->w.energy[0]=10;
+  antEngine_tick(s);antEngine_tick(s);antEngine_tick(s);
+  assert(q->reg[0]==10 && q->reg[1]==10 && q->reg[2]==1 && q->energy==100);
+  antEngine_tick(s);antEngine_tick(s);assert(q->tile==1 && q->reg[7]==1 && q->reg[3]==30);
+  antEngine_tick(s);antEngine_tick(s);assert(q->reg[4]==3 && s->w.energy[1]==23);
+  antEngine_tick(s);antEngine_tick(s);antEngine_tick(s);
+  assert(q->mem[23]==42 && q->reg[5]==42 && q->reg[6]==23);
+  antEngine_tick(s);antEngine_tick(s);
+  assert(q->reg[7]==30 && s->w.energy[1]==30 && s->faults==0);
+  antEngine_free(s);antAsm_free(&a);antAsm_free(&b);
+}
+
+static void g_test_queryFields(void) {
+  Config cfg;antConfig_init(&cfg,antConfig_MAP_RICH_CAVE,NULL);
+  Colony a=g_test_colony(&cfg,".class queen\n.size 100\n.memory 0\n.radius 3\n"
+    "argmax food where food > tile-energy -> r0,r1,r2\n"
+    "argmax tags -> r0,r1,r2\nargmax obstacles -> r0,r1,r2\n"
+    "argmax friends -> r0,r1,r2\nargmax enemies -> r0,r1,r2\n"
+    "argmax marks where ttls > 0 -> r0,r1,r2\n"
+    "argmin ttls where marks != EMPTY -> r0,r1,r2\n"
+    "find tags == OUTSIDE -> r0,r1\n"
+    "argmin food where tags == GROUND within 0 -> r0,r1,r2\n");
+  Colony b=g_test_colony(&cfg,".class queen\n.size 100\n.memory 0\nloop: goto loop\n");
+  Sim *s=g_test_game(&cfg,&a,&b);Ant *q=s->ants[0];s->w.energy[0]=10;
+  s->w.marks[2]=17;s->w.expiry[2]=20;
+  antEngine_tick(s);assert(q->reg[0]==1 && q->reg[1]==0 && q->reg[2]==30);
+  antEngine_tick(s);assert(q->reg[0]==3 && q->reg[1]==0 && q->reg[2]==5);
+  antEngine_tick(s);assert(q->reg[0]==3 && q->reg[1]==0 && q->reg[2]==5);
+  antEngine_tick(s);assert(q->reg[0]==1 && q->reg[1]==0 && q->reg[2]==0);
+  antEngine_tick(s);assert(q->reg[0]==3 && q->reg[1]==2 && q->reg[2]==1);
+  antEngine_tick(s);assert(q->reg[0]==2 && q->reg[1]==0 && q->reg[2]==17);
+  antEngine_tick(s);assert(q->reg[0]==2 && q->reg[1]==0 && q->reg[2]==14);
+  antEngine_tick(s);assert(q->reg[0]==0 && q->reg[1]==0);
+  antEngine_tick(s);assert(q->reg[0]==0 && q->reg[1]==0 && q->reg[2]==antConfig_EMPTY && !s->faults);
+  antEngine_free(s);antAsm_free(&a);antAsm_free(&b);
+}
+
 int main(void) {
   g_test_isa21(); g_test_spawnResult(); g_test_spawnFailure();
+  g_test_moveResult(); g_test_tileEnergy(); g_test_queryFields();
   g_test_language();g_test_radius();g_test_messages();g_test_actions();g_test_budget();g_test_tunables();g_test_engine();g_test_snapshot();
   assert(antCampaign_unlocked(0,1)&&!antCampaign_unlocked(0,2));
   puts("core tests passed");return 0;

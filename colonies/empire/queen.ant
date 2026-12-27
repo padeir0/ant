@@ -14,7 +14,7 @@ loop:
     goto hungry if r4 > r1
     goto combat
 hungry:
-    goto eat if food[0, 0] >= 6
+    goto eat if tile-energy >= 6
     goto combat
 eat:
     harvest
@@ -22,7 +22,7 @@ eat:
     goto more if r4 > r1
     goto combat
 more:
-    goto eat if food[0, 0] >= 6
+    goto eat if tile-energy >= 6
 combat:
     goto pressure_top-left if tags[-1, -1] == r2
     goto pressure_top if tags[0, -1] == r2
@@ -82,7 +82,7 @@ hatch0:
     sub [1], 1 -> [1]
     spawn governor, [0], [1]
     mov 1 -> r6
-    goto loop if food[0, 0]
+    goto loop if tile-energy
     goto aid_or_seek
 role_next0:
     sub r6, 1 -> r0
@@ -97,7 +97,7 @@ hatch1:
     sub [1], 1 -> [1]
     spawn worker, [0], [1]
     mov 2 -> r6
-    goto loop if food[0, 0]
+    goto loop if tile-energy
     goto aid_or_seek
 role_next1:
     sub r6, 2 -> r0
@@ -112,7 +112,7 @@ hatch2:
     sub [1], 1 -> [1]
     spawn scout, [0], [1]
     mov 3 -> r6
-    goto loop if food[0, 0]
+    goto loop if tile-energy
     goto aid_or_seek
 role_next2:
     sub r6, 3 -> r0
@@ -127,7 +127,7 @@ hatch3:
     sub [1], 1 -> [1]
     spawn worker, [0], [1]
     mov 4 -> r6
-    goto loop if food[0, 0]
+    goto loop if tile-energy
     goto aid_or_seek
 role_next3:
     sub r6, 4 -> r0
@@ -142,7 +142,7 @@ hatch4:
     sub [1], 1 -> [1]
     spawn legionary, [0], [1]
     mov 5 -> r6
-    goto loop if food[0, 0]
+    goto loop if tile-energy
     goto aid_or_seek
 role_next4:
     sub r6, 5 -> r0
@@ -157,7 +157,7 @@ hatch5:
     sub [1], 1 -> [1]
     spawn worker, [0], [1]
     mov 0 -> r6
-    goto loop if food[0, 0]
+    goto loop if tile-energy
     goto aid_or_seek
 role_next5:
     mov 0 -> r6
@@ -167,49 +167,16 @@ seek:
     goto food_scan if r4 > r1
     goto food_scan
 food_scan:
+    argmax food where tags == GROUND within 1 -> r0, r5, r1
+    goto no_local_food if r1 <= 19
+    add r5, 1 -> r5
+    mul r5, 3 -> r5
+    add r5, r0 -> r5
+    add r5, 1 -> r5
+    goto best_move
+no_local_food:
     mov 19 -> r1
     mov 4 -> r5
-    goto best_next0 if tags[-1, -1]
-    goto best_next0 if food[-1, -1] <= r1
-    mov food[-1, -1] -> r1
-    mov 0 -> r5
-best_next0:
-    goto best_next1 if tags[0, -1]
-    goto best_next1 if food[0, -1] <= r1
-    mov food[0, -1] -> r1
-    mov 1 -> r5
-best_next1:
-    goto best_next2 if tags[1, -1]
-    goto best_next2 if food[1, -1] <= r1
-    mov food[1, -1] -> r1
-    mov 2 -> r5
-best_next2:
-    goto best_next3 if tags[-1, 0]
-    goto best_next3 if food[-1, 0] <= r1
-    mov food[-1, 0] -> r1
-    mov 3 -> r5
-best_next3:
-    goto best_next4 if tags[1, 0]
-    goto best_next4 if food[1, 0] <= r1
-    mov food[1, 0] -> r1
-    mov 5 -> r5
-best_next4:
-    goto best_next5 if tags[-1, 1]
-    goto best_next5 if food[-1, 1] <= r1
-    mov food[-1, 1] -> r1
-    mov 6 -> r5
-best_next5:
-    goto best_next6 if tags[0, 1]
-    goto best_next6 if food[0, 1] <= r1
-    mov food[0, 1] -> r1
-    mov 7 -> r5
-best_next6:
-    goto best_next7 if tags[1, 1]
-    goto best_next7 if food[1, 1] <= r1
-    mov food[1, 1] -> r1
-    mov 8 -> r5
-best_next7:
-    goto best_move if r5 != 4
 food_next7:
     goto roam
 best_move:
@@ -244,83 +211,23 @@ nav_start:
     div r0, 20 -> r0
     floor r0 -> r0
     clamp r0, 1, r4 -> r4
-    goto nav_dispatch_5 if r5 >= 5
-    goto nav_dispatch_2 if r5 >= 2
-    goto nav_dispatch_1 if r5 >= 1
-    goto nav_0
-nav_dispatch_1:
-    goto nav_1
-nav_dispatch_2:
-    goto nav_dispatch_3 if r5 >= 3
-    goto nav_2
-nav_dispatch_3:
-    goto nav_3
-nav_dispatch_5:
-    goto nav_dispatch_7 if r5 >= 7
-    goto nav_dispatch_6 if r5 >= 6
-    goto nav_5
-nav_dispatch_6:
-    goto nav_6
-nav_dispatch_7:
-    goto nav_dispatch_8 if r5 >= 8
-    goto nav_7
-nav_dispatch_8:
-    goto nav_8
-nav_0:
-    goto nav_done if tags[-1, -1]
-    move -1, -1
-    goto nav_done if food[0, 0]
+    ; Decode the heading once, then reuse a single bounded stride loop.
+    clamp r5, 0, 8 -> r0
+    floor r0 -> r0
+    set r2 if r0 == 4
+    sub r0, r2 -> r0
+    mod r0, 3 -> r2
+    div r0, 3 -> r3
+    floor r3 -> r3
+    sub r2, 1 -> r2
+    sub r3, 1 -> r3
+nav_stride:
+    goto nav_done if tags[r2, r3]
+    move r2, r3 -> r0
+    goto nav_done if r0 == 0
+    goto nav_done if tile-energy
     sub r4, 1 -> r4
-    goto nav_0 if r4
-    goto nav_done
-nav_1:
-    goto nav_done if tags[0, -1]
-    move 0, -1
-    goto nav_done if food[0, 0]
-    sub r4, 1 -> r4
-    goto nav_1 if r4
-    goto nav_done
-nav_2:
-    goto nav_done if tags[1, -1]
-    move 1, -1
-    goto nav_done if food[0, 0]
-    sub r4, 1 -> r4
-    goto nav_2 if r4
-    goto nav_done
-nav_5:
-    goto nav_done if tags[1, 0]
-    move 1, 0
-    goto nav_done if food[0, 0]
-    sub r4, 1 -> r4
-    goto nav_5 if r4
-    goto nav_done
-nav_8:
-    goto nav_done if tags[1, 1]
-    move 1, 1
-    goto nav_done if food[0, 0]
-    sub r4, 1 -> r4
-    goto nav_8 if r4
-    goto nav_done
-nav_7:
-    goto nav_done if tags[0, 1]
-    move 0, 1
-    goto nav_done if food[0, 0]
-    sub r4, 1 -> r4
-    goto nav_7 if r4
-    goto nav_done
-nav_6:
-    goto nav_done if tags[-1, 1]
-    move -1, 1
-    goto nav_done if food[0, 0]
-    sub r4, 1 -> r4
-    goto nav_6 if r4
-    goto nav_done
-nav_3:
-    goto nav_done if tags[-1, 0]
-    move -1, 0
-    goto nav_done if food[0, 0]
-    sub r4, 1 -> r4
-    goto nav_3 if r4
+    goto nav_stride if r4
     goto nav_done
 nav_done:
     mov ENEMY -> r2

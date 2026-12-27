@@ -7,7 +7,7 @@
 .const LEAN 6300
 ; [0:1] heading, [2] dry actions, [3] sleep countdown, [4] birth cooldown.
 ; [5:6] target, [7] mode (0=peace,1=contact), [8] birth type,
-; [9] prior energy, [10:11] previous absolute position.
+; [9] reserved, [10:11] previous absolute position.
 ; r3:r4 is the selected legal step or adjacent target.
 loop:
     mov energy -> r7
@@ -20,7 +20,7 @@ peace:
     goto refill if r7 < FULL
     goto production
 refill:
-    goto eat if food[0,0] >= MIN_FOOD
+    goto eat if tile-energy >= MIN_FOOD
 production:
     goto forage if [4]
     total-energy -> r2
@@ -203,16 +203,10 @@ birth_try:
     goto spawn_pick if [7]
     goto birth_next if food[r3,r4] > 20
 spawn_pick:
-    mov energy -> [9]
-    goto spawn_big if [8]
-    spawn sentry,r3,r4
-    goto birth_result
-spawn_big:
-    spawn sentry,r3,r4
+    spawn sentry,r3,r4 -> r0
 birth_result:
     mov energy -> r7
-    sub [9],r7 -> r0
-    goto loop if r0 > 100
+    goto loop if r0
     mov BACKOFF -> [4]
     goto birth_done
 birth_next:

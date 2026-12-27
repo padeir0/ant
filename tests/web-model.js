@@ -23,6 +23,9 @@ assert.throws(()=>MapModel.parse('antmap 1\nmap:\n01\nat 2 0 100\n'),/outside/);
 assert.throws(()=>MapModel.parse('antmap 1\nmap:\n01\nat 0 0 9007199254740992\n'),/food/);
 const rows=Docs.groups.flatMap(([,r])=>r);
 assert.deepEqual(rows.map(r=>r[0]).sort(),[...assets.opcodes].sort(),'Documentation covers every opcode');
+const spatialFields=['food','tags','obstacles','friends','enemies','marks','ttls'];
+for(const field of spatialFields)assert(Docs.intro.includes('<th>'+field+'</th>'),'Missing FIELD '+field);
+assert(Docs.intro.includes('<th>tile-energy</th>'),'Missing tile-energy documentation');
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'ant-docs-'));
 try{
   fs.writeFileSync(path.join(temp,'colony.json'),JSON.stringify({id:'docs',queen:'queen',files:['queen.ant','worker.ant']}));
@@ -32,5 +35,13 @@ try{
     const res=cp.spawnSync('./ant',['check',temp],{encoding:'utf8'});
     assert.equal(res.status,0,op+': '+res.stderr+res.stdout);
   }
+  const queries=spatialFields.flatMap(field=>[
+    'argmax '+field+' where '+field+' >= 0 within 1 -> r0,r1,r2',
+    'argmin '+field+' where '+field+' != EMPTY within 1 -> r0,r1,r2',
+    'find '+field+' within 1 -> r0,r1',
+  ]);
+  fs.writeFileSync(path.join(temp,'queen.ant'),'.class queen\n.size 2500\n.memory 8\n.radius 1\n'+queries.join('\n')+'\n');
+  const res=cp.spawnSync('./ant',['check',temp],{encoding:'utf8'});
+  assert.equal(res.status,0,res.stderr+res.stdout);
 }finally{fs.rmSync(temp,{recursive:true,force:true});}
-console.log(Object.keys(assets.maps).length+' map round trips, brush/resize/error tests, '+rows.length+' instruction examples compiled.');
+console.log(Object.keys(assets.maps).length+' map round trips, brush/resize/error tests, '+rows.length+' instruction examples and all 21 query FIELD forms compiled.');
