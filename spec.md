@@ -250,3 +250,13 @@ Campaign fixtures preserve all 14 original grids, seeds and solo/duel goals. Sta
 - JSON schema 2: engine version (2.1.0 for this ISA), report version, map/colony hashes, seed, seat, result, per-team energy/count/awake, births, deaths, peak, faults, opcode counts and fees, optional timeline.
 - Snapshot format 3: magic ANTSNAP3; records H (inputs and settings, initial world and sources), S (cycle, result, sparse world, all ants, optional state/inbox), D (debug events), I (index of cycle and offset). Prefix: type byte, little-endian u32 payload length and u32 FNV-1a checksum. Payload numbers fixed width LE u32/u64 or IEEE binary64; strings u32 bytes + UTF-8. No struct dumps. Read through antquery; replay is same-engine only; versions 1 and 2 snapshots are rejected.
 - `--every 0` produces replay inputs and empty index. Cycle 0/final mandatory otherwise. Optional sections, filter, cycle range and debug history configured using CLI or record config.
+
+
+### Web interface
+
+- Three addressable pages: Sandbox (index.html), Campaign (campaign.html), Map Editor (maps.html). Shared retro beveled gray/teal interface inspired by the accompanying Grades project; no additional runtime dependency.
+- Campaign has an editor-side column with Editor, Colony, Debug, Stats, Tips, Docs, and the map-side column with playback controls. Level advancement is only via Next, enabled after a successful completed run with the fixed campaign seed, rules, map and opponent. Preserve progress across reloads. No sandbox rule overrides in campaign.
+- Sandbox organizes controls into Editor, Colony, Match, Debug, Stats and Docs tabs. Import colony manifests/classes and fixed maps; choose solo or duel. Display outcome prominently; inspect an ant by selecting it on the map.
+- Map Editor is visual: click/drag terrain and food brushes, move each spawn point by selecting a tile, set map dimensions/cycle limit, preview, import, save/export, or open in Sandbox. Ground, rock, sand, food and spawn markers are distinct. Editing preserves antmap 1 semantics; invalid maps cannot be saved or exported.
+- Docs describes every current opcode with valid examples, register and memory semantics, perception, constants and directives. Campaign Tips are per-level guidance, not required solutions.
+- Native and static packaging serve the same UI and C/Wasm engine. Browser progress is stored in local storage; mobile uses the existing single-pane toggle when two columns do not fit.

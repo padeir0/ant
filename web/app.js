@@ -1,106 +1,423 @@
 'use strict';
+const mode=document.body.dataset.mode||'sandbox';
+document.body.innerHTML=`
+<header class="window app-header">
+  <div class="titlebar app-title"><span class="app-icon" aria-hidden="true">✳</span><strong>Ant — ${mode==='maps'?'Map Editor':mode==='campaign'?'Campaign':'Sandbox'}</strong><span class="spacer"></span><span class="title-caption">Ant 2.1</span></div>
+  <nav aria-label="Pages"><a href="campaign.html" id="campaignMode">Campaign</a><a href="index.html" id="sandboxMode">Sandbox</a><a href="maps.html" id="mapMode">Map Editor</a><span class="spacer"></span><span id="backend" role="status">Connecting…</span><button id="mobileView" type="button">Board</button></nav>
+</header>
+<main id="workspace">
+  <section id="editorPanel" class="window">
+    <div class="titlebar"><strong id="editorTitle">Colony editor</strong></div>
+    <section id="mission" hidden>
+      <div class="mission-row"><strong id="levelTitle">Level</strong><span id="levelProgress"></span></div>
+      <p id="objective"></p><div class="mission-row"><span id="missionStatus">Not completed</span><button id="nextLevel" disabled>Next &gt;</button></div>
+    </section>
+    <div id="panelTabs" class="panel-tabs" role="tablist" aria-label="Editor tools">
+      <button data-tab="editor">Editor</button><button data-tab="colony">Colony</button><button data-tab="match">Match</button><button data-tab="debug">Debug</button><button data-tab="stats">Stats</button><button data-tab="tips">Tips</button><button data-tab="docs">Docs</button>
+    </div>
+    <section id="editorTab" class="tab-panel editor-tab" data-panel="editor">
+      <div class="editor-tools"><div class="filebar"><div id="tabs" role="tablist" aria-label="Class files"></div><button id="addClass" title="Add class">+</button><button id="removeClass" title="Remove selected class">−</button></div>
+      <div class="toolbar compact"><label>Starting class <select id="queen"></select></label><span class="spacer"></span><button id="validate">Check</button></div></div>
+      <div id="codeArea" class="code-area inset"><pre id="gutter" aria-hidden="true">1</pre><div class="editing"><pre id="highlight" aria-hidden="true"></pre><textarea id="code" aria-label="Ant assembly editor" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea></div></div>
+    </section>
+    <section id="colonyTab" class="tab-panel scroll-panel" data-panel="colony" hidden>
+      <fieldset><legend>Colony files</legend>
+      <div id="colonyControls" class="toolbar">
+        <label>Colony <select id="colony"></select></label>
+        <button id="newColony">New</button><button id="importColony">Import…</button><button id="saveColony">Save</button><button id="exportColony">Export…</button>
+        <input type="file" id="files" multiple accept=".ant,.json" hidden>
+      </div>
+        <p class="hint">Import the .ant class files together with their optional colony.json manifest. Save retains changes for later sessions.</p>
+      </fieldset>
+    </section>
+    <section id="matchTab" class="tab-panel scroll-panel" data-panel="match" hidden>
+      <fieldset><legend>Participants</legend><label>Opponent <select id="opponent"></select></label><p class="hint">Import a colony in the Colony tab to use it as either participant.</p></fieldset>
+      <fieldset><legend>Arena</legend><label>Map <select id="map"></select></label><button id="sandboxImportMap">Import map…</button><label>Seed <input id="seed" value="arena-1"></label><label>Cycles <input id="cycles" type="number" min="1" max="1000000" placeholder="Map default"></label><button id="rules">Rule overrides…</button></fieldset>
+    </section>
+    <section id="debugTab" class="tab-panel scroll-panel" data-panel="debug" hidden>
+      <fieldset><legend>Ant inspector</legend><p class="hint" id="debugHint">Select an ant on the map.</p><pre class="inset readout" id="antDetails">No ant selected.</pre></fieldset>
+      <fieldset><legend>Runtime faults</legend><pre class="inset readout" id="faultDetails">No run yet.</pre></fieldset>
+    </section>
+    <section id="statsTab" class="tab-panel scroll-panel" data-panel="stats" hidden>
+      <div class="toolbar"><strong>Simulation statistics</strong><span class="spacer"></span><button id="downloadReport" disabled>Export JSON</button></div><div id="statsBody" class="inset report">Run a colony to view statistics.</div>
+    </section>
+    <section id="tipsTab" class="tab-panel scroll-panel" data-panel="tips" hidden><div id="tipsBody" class="document inset"></div></section>
+    <section id="docsTab" class="tab-panel docs-tab" data-panel="docs" hidden><label class="doc-search">Find instruction <input id="docSearch" type="search" placeholder="e.g. spawn or r0"></label><div id="docsBody" class="document inset"></div></section>
+    <section id="mapControls" class="tab-panel scroll-panel" hidden>
+      <fieldset><legend>Map file</legend><label>Open <select id="editMapSelect"></select></label><div class="button-row"><button id="newMap">New</button><button id="importMap">Import…</button></div><label>Filename <input id="mapName" value="custom.antmap"></label><div class="button-row"><button id="saveMap">Save</button><button id="exportMap">Export…</button><button id="testMap">Open in Sandbox</button></div></fieldset>
+      <fieldset><legend>Dimensions &amp; rules</legend><div class="button-row"><label>Width <input id="mapWidth" type="number" min="1" max="96" value="16"></label><label>Height <input id="mapHeight" type="number" min="1" max="96" value="16"></label><button id="resizeMap">Resize</button></div><label>Cycles <input id="mapCycles" type="number" min="1" max="1000000" value="8000"></label></fieldset>
+      <fieldset><legend>Tile palette</legend><div id="brushes" role="group" aria-label="Paint brush">
+        <button data-brush="." class="brush"><i class="tile ground"></i>Ground</button><button data-brush="#" class="brush"><i class="tile rock"></i>Rock</button><button data-brush="%" class="brush"><i class="tile sand"></i>Sand</button>
+        <button data-brush="food" class="brush"><i class="tile food"></i>Food</button><button data-brush="erase-food" class="brush"><i class="tile ground">×</i>Erase food</button>
+        <button data-brush="0" class="brush"><i class="tile spawn-a">A</i>Spawn A</button><button data-brush="1" class="brush"><i class="tile spawn-b">B</i>Spawn B</button>
+        <button data-brush="pan" class="brush"><i class="tile">↔</i>Pan</button>
+      </div><label>Food amount <input id="foodAmount" type="number" min="0" max="9007199254740991" value="500"></label><label><input id="mirror" type="checkbox"> Mirror terrain/food (180°)</label><p class="hint">Click or drag to paint. Spawn brushes move a single start; erase B with ground for a solo map. Scroll to zoom.</p><p id="mapValidation" role="status"></p></fieldset>
+    </section>
+    <div class="editor-footer statusbar"><span id="diagnostic" role="status">Ready.</span><span id="fileInfo"></span></div>
+  </section>
+  <div id="splitter" role="separator" aria-label="Resize editor" aria-orientation="vertical" tabindex="0"><span></span></div>
+  <section id="arenaPanel" class="window">
+    <div class="titlebar"><strong id="arenaTitle">Arena</strong><span class="spacer"></span><span id="cycle">Cycle 0</span></div>
+    <div class="playbar"><div id="simulationControls" class="button-row"><button id="run" class="primary">▶ Run</button><button id="pause">Ⅱ Pause</button><button id="step">Step</button><button id="reset">Reset</button><label>Speed <select id="speed"><option>1</option><option>10</option><option selected>100</option><option>500</option><option>1000</option></select></label></div><span class="spacer"></span><button id="fit">Fit</button></div>
+    <div id="resultBanner" role="status" class="result" hidden><span id="resultIcon" aria-hidden="true"></span><div><strong id="resultTitle"></strong><div id="resultDetail"></div></div><button id="dismissResult" aria-label="Dismiss result">×</button></div>
+    <div id="boardWrap" class="inset"><canvas id="board" aria-label="Simulation board"></canvas><div id="emptyBoard">Run a colony to view its arena.</div></div>
+    <div id="legend" class="statusbar legend"><span><i class="tile ground"></i>Ground</span><span><i class="tile rock"></i>Rock</span><span><i class="tile sand"></i>Sand</span><span><i class="tile food"></i>Food</span><span><i class="tile spawn-a"></i>Team A</span><span><i class="tile spawn-b"></i>Team B</span><span class="spacer"></span><span id="boardInfo"></span></div>
+    <div id="stats" class="statusbar"><div class="team-a"><b>A</b><strong id="aEnergy">—</strong><small id="aAnts">Ants</small></div><div class="team-b"><b>B</b><strong id="bEnergy">—</strong><small id="bAnts">Ants</small></div><button id="statsMore">Stats</button></div>
+  </section>
+</main>
+<input id="mapFile" type="file" accept=".antmap" hidden>
+<dialog id="ruleDialog" class="window"><div class="titlebar"><strong>Rule overrides</strong><span class="spacer"></span><button data-close>Done</button></div><p>One <code>key=value</code> per line. Blank uses map defaults.</p><textarea id="ruleText" spellcheck="false" placeholder="costs.move=5&#10;limits.maxAnts=128"></textarea></dialog>
+`;
 const $=id=>document.getElementById(id), clone=v=>JSON.parse(JSON.stringify(v));
-let assets=window.ANT_ASSETS||{colonies:{},maps:{},campaign:'',opcodes:[]}, native=false, wasm=null;
-let colonies={},maps={}, mode='sandbox', current=[], selected=0, frame=null, running=false, busy=false, initialized=false, antId=null, mapDraft='', campaign=[], cleared=0;
-let camera={scale:1,x:0,y:0}, points=new Map(), gesture=null, mapPaint=null;
-const editor=$('code'), canvas=$('board'), ctx=canvas.getContext('2d');
+const editor=$('code'),canvas=$('board'),ctx=canvas.getContext('2d');
+let assets={colonies:{},maps:{},campaign:'',opcodes:[]}, native=false, wasm=null, ready=false;
+let colonies={},maps={},current=[],selected=0,frame=null,previewMap=null,mapDraft=null,brush='.',antId=null;
+let running=false,busy=false,initialized=false,revision=0,runRequest=0,campaign=[],cleared=0,levelIndex=0,levelPassed=false;
+let camera={scale:1,x:0,y:0},points=new Map(),gesture=null;
+const number=v=>Number(v).toLocaleString(), escapeHtml=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+const isMap=mode==='maps',isCampaign=mode==='campaign';
 function message(text,error=false){$('diagnostic').textContent=text;$('diagnostic').className=error?'error':'';}
-function storage(key, fallback){try{return JSON.parse(localStorage.getItem(key))??fallback;}catch{return fallback;}}
-function remember(){try{localStorage.setItem('ant-colonies-v3',JSON.stringify(colonies));localStorage.setItem('ant-maps',JSON.stringify(maps));}catch{message('Browser storage is full',true);}}
+function storage(key,fallback){try{return JSON.parse(localStorage.getItem(key))??fallback;}catch{return fallback;}}
+function store(key,value){try{localStorage.setItem(key,JSON.stringify(value));return true;}catch{message('Browser storage is unavailable.',true);return false;}}
+function remember(){const a=store('ant-colonies-v3',colonies),b=store('ant-maps',maps);return a&&b;}
 function option(select,value,label=value){const o=document.createElement('option');o.value=value;o.textContent=label;select.append(o);}
+function fillSelect(id,entries){const s=$(id),previous=s.value;s.replaceChildren();for(const [value,label] of entries)option(s,value,label);if([...s.options].some(o=>o.value===previous))s.value=previous;}
 function refill(){
-  for(const id of ['colony','opponent']){const s=$(id),before=s.value;s.replaceChildren();Object.keys(colonies).sort().forEach(k=>option(s,k));if(colonies[before])s.value=before;}
-  const m=$('map'),before=m.value;m.replaceChildren();['rich-cave','desert','maze'].forEach(k=>option(m,k));Object.keys(maps).filter(k=>!k.startsWith('campaign/')).sort().forEach(k=>option(m,k));if([...m.options].some(o=>o.value===before))m.value=before;
-  $('level').replaceChildren();campaign.forEach(l=>{option($('level'),l[0],l[0]+' · '+l[1]);$('level').lastChild.disabled=Number(l[0])>cleared+1;});
+  const ids=Object.keys(colonies).sort().map(k=>[k,k]);
+  fillSelect('colony',ids);fillSelect('opponent',[['','None (solo)'],...ids]);
+  const fixed=Object.keys(maps).filter(k=>!k.startsWith('campaign/')).sort().map(k=>[k,k]);
+  fillSelect('map',[['rich-cave','Rich Cave'],['desert','Desert'],['maze','Maze'],...fixed]);
+  fillSelect('editMapSelect',[['','New / unsaved'],...fixed]);
 }
-function loadCurrent(id){if(!colonies[id])return;current=clone(colonies[id]);selected=0;refreshFiles();}
 function className(source){return /^\s*\.class\s+([\w-]+)/mi.exec(source)?.[1]||'';}
+function loadCurrent(id){if(!colonies[id])return;current=clone(colonies[id]);selected=0;refreshFiles();}
 function refreshFiles(){
   const tabs=$('tabs');tabs.replaceChildren();$('queen').replaceChildren();
-  for(let i=2;i<current.length;i+=2){const b=document.createElement('button');b.textContent=current[i];b.className=i===2+selected*2?'active':'';b.setAttribute('role','tab');b.onclick=()=>{selected=(i-2)/2;refreshFiles();};tabs.append(b);const name=className(current[i+1]);if(name)option($('queen'),name);}
+  for(let i=2;i<current.length;i+=2){
+    const b=document.createElement('button');b.textContent=current[i];b.className=i===2+selected*2?'active':'';
+    b.setAttribute('role','tab');b.setAttribute('aria-selected',String(i===2+selected*2));b.onclick=()=>{selected=(i-2)/2;refreshFiles();};tabs.append(b);
+    const name=className(current[i+1]);if(name)option($('queen'),name);
+  }
   $('queen').value=current[1];editor.value=current[3+selected*2]||'';highlight();
 }
-function escapeHtml(v){return v.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');}
 function highlight(){
-  const source=editor.value;const token=/(;[^\n]*|#[^\n]*|\.[a-z-]+\b|\b[\w-]+:|\br[0-7]\b|[-+]?\b\d+(?:\.\d+)?\b|\b[a-z][a-z-]*\b)/gi;
+  const source=editor.value, token=/(;[^\n]*|#[^\n]*|\.[a-z-]+\b|\b[\w-]+:|\br[0-7]\b|[-+]?\b\d+(?:\.\d+)?\b|\b[a-z][a-z-]*\b)/gi;
   let last=0,output='';
-  for(const m of source.matchAll(token)){output+=escapeHtml(source.slice(last,m.index));let cls=m[0].startsWith(';')||m[0].startsWith('#')?'comment':m[0].startsWith('.')?'directive':m[0].endsWith(':')?'label':/^(?:r[0-7]|energy|pos-x|pos-y)$/i.test(m[0])?'register':/^[-+]?\d/.test(m[0])?'number':assets.opcodes.includes(m[0].toLowerCase())?'op':'';output+=cls?'<span class="tok-'+cls+'">'+escapeHtml(m[0])+'</span>':escapeHtml(m[0]);last=m.index+m[0].length;}
+  for(const m of source.matchAll(token)){
+    output+=escapeHtml(source.slice(last,m.index));
+    const cls=/^[;#]/.test(m[0])?'comment':m[0].startsWith('.')?'directive':m[0].endsWith(':')?'label':/^(?:r[0-7]|energy|pos-x|pos-y)$/i.test(m[0])?'register':/^[-+]?\d/.test(m[0])?'number':assets.opcodes.includes(m[0].toLowerCase())?'op':'';
+    output+=cls?'<span class="tok-'+cls+'">'+escapeHtml(m[0])+'</span>':escapeHtml(m[0]);last=m.index+m[0].length;
+  }
   $('highlight').innerHTML=output+escapeHtml(source.slice(last))+'\n';$('gutter').textContent=source.split('\n').map((_,i)=>i+1).join('\n')+'\n';scrollCode();$('fileInfo').textContent=source.split('\n').length+' lines';
 }
 function scrollCode(){$('highlight').scrollTop=editor.scrollTop;$('highlight').scrollLeft=editor.scrollLeft;$('gutter').scrollTop=editor.scrollTop;}
-editor.addEventListener('scroll',scrollCode);editor.addEventListener('input',()=>{if(mode==='maps'){mapDraft=editor.value;drawMapPreview();}else if(current.length)current[3+selected*2]=editor.value;initialized=false;highlight();});
+editor.addEventListener('scroll',scrollCode);
+editor.addEventListener('input',()=>{if(current.length)current[3+selected*2]=editor.value;invalidate();highlight();});
 editor.addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();editor.setRangeText('    ',editor.selectionStart,editor.selectionEnd,'end');editor.dispatchEvent(new Event('input'));}});
-$('queen').onchange=()=>{current[1]=$('queen').value;initialized=false;};
-$('colony').onchange=()=>{loadCurrent($('colony').value);initialized=false;};$('opponent').onchange=()=>initialized=false;
-$('addClass').onclick=()=>{const name=prompt('Class name','worker');if(!name||!/^[\w-]+$/.test(name)||current.includes(name+'.ant'))return;current.push(name+'.ant','.class '+name+'\n.size 500\n.memory 0\n.radius 0\nloop:\n    harvest\n    goto loop\n');selected=(current.length-4)/2;refreshFiles();initialized=false;};
-$('removeClass').onclick=()=>{if(current.length<=4)return;const name=className(current[3+selected*2]);if(name===current[1]){message('Select another starting class first',true);return;}current.splice(2+selected*2,2);selected=0;refreshFiles();initialized=false;};
-$('newColony').onclick=()=>{const id=prompt('New colony ID','my-colony');if(!id||!/^[\w-]+$/.test(id)||colonies[id])return;current=[id,'queen','queen.ant','.class queen\n.size 15900\n.memory 0\n.radius 0\nloop:\n    harvest\n    goto loop\n'];colonies[id]=clone(current);refill();$('colony').value=id;refreshFiles();initialized=false;};
-async function importFiles(files){try{let manifest=null,defs=[];for(const f of files){const text=await f.text();if(f.name.endsWith('.json'))manifest=JSON.parse(text);else if(f.name.endsWith('.ant'))defs.push([f.name,text]);}if(!defs.length)throw Error('Select at least one .ant file');let id=manifest?.id||prompt('Colony ID','imported-colony');if(!id||!/^[\w-]+$/.test(id))throw Error('Invalid ID');const start=manifest?.queen||prompt('Starting class',className(defs[0][1]));if(manifest?.files){const lookup=new Map(defs);defs=manifest.files.map(f=>[f,lookup.get(f)]);if(defs.some(v=>v[1]===undefined))throw Error('Manifest lists missing files');}current=[id,start,...defs.flat()];colonies[id]=clone(current);refill();$('colony').value=id;selected=0;refreshFiles();initialized=false;message('Imported '+defs.length+' classes');}catch(e){message(e.message,true);}}
-$('importColony').onclick=()=>$('files').click();$('files').onchange=e=>importFiles(e.target.files);$('editorPanel').ondragover=e=>e.preventDefault();$('editorPanel').ondrop=e=>{e.preventDefault();if(mode==='maps'&&e.dataTransfer.files[0])loadMapFile(e.dataTransfer.files[0]);else importFiles(e.dataTransfer.files);};
-function download(name,content,mime='text/plain'){const url=URL.createObjectURL(new Blob([content],{type:mime}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
-$('exportColony').onclick=()=>{const files=[];for(let i=2;i<current.length;i+=2){files.push(current[i]);download(current[i],current[i+1]);}download('colony.json',JSON.stringify({id:current[0],name:current[0],queen:current[1],files},null,2),'application/json');};
-async function post(path,body){const response=await fetch(new URL('api/'+path,document.baseURI),{method:'POST',headers:{'Content-Type':'text/plain'},body});if(!response.ok)throw Error(await response.text());return response.json();}
-$('saveColony').onclick=async()=>{if(!current.length)return;colonies[current[0]]=clone(current);remember();try{if(native)await post('save-colony',JSON.stringify(current));message(native?'Saved to colonies/'+current[0]:'Saved in browser');}catch(e){message(e.message,true);}refill();$('colony').value=current[0];};
-function campaignLevel(){return campaign.find(l=>l[0]===$('level').value)||campaign[0];}
-function setMode(next){
-  running=false;initialized=false;mode=next;for(const k of ['sandbox','campaign','map'])$(k+'Mode').classList.toggle('active',k===next||(k==='map'&&next==='maps'));
-  $('colonyControls').hidden=mode==='maps';$('mapControls').hidden=mode!=='maps';$('filebar').hidden=mode==='maps';$('levelLabel').hidden=mode!=='campaign';$('opponent').disabled=mode==='campaign';$('map').disabled=mode==='campaign';$('seed').disabled=mode==='campaign';$('cycles').disabled=mode==='campaign';
-  if(mode==='maps'){mapDraft=maps[$('map').value]||'antmap 1\nname: custom\ncycles: 8000\nmap:\n0.......\n........\n........\n.......1\n';editor.value=mapDraft;highlight();drawMapPreview();$('mapName').value=$('map').value.endsWith('.antmap')?$('map').value:'custom.antmap';}
-  else{refreshFiles();frame=null;draw();$('emptyBoard').style.display='grid';}
+$('queen').onchange=()=>{current[1]=$('queen').value;invalidate();};
+$('colony').onchange=()=>{loadCurrent($('colony').value);invalidate();};
+$('opponent').onchange=()=>invalidate();
+$('addClass').onclick=()=>{const name=prompt('Class name','worker');if(!name||!/^[\w-]+$/.test(name)||current.includes(name+'.ant'))return;current.push(name+'.ant','.class '+name+'\n.size 500\n.memory 0\n.radius 0\nloop:\n    harvest\n    goto loop\n');selected=(current.length-4)/2;refreshFiles();invalidate();};
+$('removeClass').onclick=()=>{if(current.length<=4)return;const name=className(current[3+selected*2]);if(name===current[1]){message('Select another starting class first.',true);return;}current.splice(2+selected*2,2);selected=0;refreshFiles();invalidate();};
+$('newColony').onclick=()=>{const id=prompt('New colony ID','my-colony');if(!id||!/^[\w-]+$/.test(id)||colonies[id])return;current=[id,'queen','queen.ant','.class queen\n.size 15000\n.memory 0\n.radius 1\nloop:\n    harvest\n    rand-dir -> r0, r1\n    move r0, r1\n    goto loop\n'];colonies[id]=clone(current);refill();$('colony').value=id;selected=0;refreshFiles();invalidate();showTab('editor');};
+async function importFiles(files){
+  try{
+    let manifest=null,defs=[];for(const f of files){const text=await f.text();if(f.name.endsWith('.json'))manifest=JSON.parse(text);else if(f.name.endsWith('.ant'))defs.push([f.name,text]);}
+    if(!defs.length)throw Error('Select at least one .ant file (and its optional colony.json).');
+    const id=manifest?.id||prompt('Colony ID','imported-colony');if(!id||!/^[\w-]+$/.test(id))throw Error('Invalid colony ID.');
+    const start=manifest?.queen||prompt('Starting class',className(defs[0][1]));
+    if(manifest?.files){const lookup=new Map(defs);defs=manifest.files.map(f=>[f,lookup.get(f)]);if(defs.some(v=>v[1]===undefined))throw Error('Manifest lists missing class files.');}
+    if(!defs.some(([,src])=>className(src)===start))throw Error('Starting class is missing.');
+    if(colonies[id]&&!confirm('Replace colony '+id+'?'))return;
+    current=[id,start,...defs.flat()];colonies[id]=clone(current);refill();$('colony').value=id;selected=0;refreshFiles();invalidate();remember();showTab('editor');message('Imported '+defs.length+' classes.');
+  }catch(e){message(e.message,true);}
 }
-$('sandboxMode').onclick=()=>setMode('sandbox');$('campaignMode').onclick=()=>{setMode('campaign');chooseLevel();};$('mapMode').onclick=()=>setMode('maps');
-function chooseLevel(){const l=campaignLevel();if(!l)return;$('seed').value=l[3];$('opponent').value=l[5];initialized=false;message(l[4]==='solo'?'Survive and deplete at least half of ground energy.':'Defeat the opponent without faults.');}
-$('level').onchange=chooseLevel;$('map').onchange=()=>{initialized=false;if(mode==='maps'){mapDraft=maps[$('map').value]||mapDraft;editor.value=mapDraft;highlight();drawMapPreview();}};
+$('importColony').onclick=()=>$('files').click();
+$('files').onchange=e=>{importFiles([...e.target.files]);e.target.value='';};
+$('editorPanel').ondragover=e=>{if(e.dataTransfer.types.includes('Files'))e.preventDefault();};
+$('editorPanel').ondrop=e=>{e.preventDefault();const files=[...e.dataTransfer.files];if(files.length===1&&files[0].name.endsWith('.antmap'))loadMapFile(files[0],!isMap);else if(!isMap)importFiles(files);};
+function download(name,content,mime='text/plain'){const url=URL.createObjectURL(new Blob([content],{type:mime}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+$('exportColony').onclick=()=>{if(!current.length)return;const files=[];for(let i=2;i<current.length;i+=2){files.push(current[i]);download(current[i],current[i+1]);}download('colony.json',JSON.stringify({id:current[0],name:current[0],queen:current[1],files},null,2),'application/json');};
+async function post(path,body){const response=await fetch(new URL('api/'+path,document.baseURI),{method:'POST',headers:{'Content-Type':'text/plain'},body});if(!response.ok)throw Error(await response.text());return response.json();}
+$('saveColony').onclick=async()=>{if(!current.length)return;const id=current[0];try{if(native)await post('save-colony',JSON.stringify(current));colonies[id]=clone(current);const saved=remember();refill();$('colony').value=id;if(native||saved)message(native?'Saved to colonies/'+id:'Saved in browser.');}catch(e){message(e.message,true);}};
+function showTab(name){
+  document.querySelectorAll('[data-panel]').forEach(p=>p.hidden=p.dataset.panel!==name);
+  document.querySelectorAll('[data-tab]').forEach(b=>{const active=b.dataset.tab===name;b.classList.toggle('active',active);b.setAttribute('aria-selected',String(active));b.tabIndex=active?0:-1;});
+}
+document.querySelectorAll('[data-tab]').forEach(b=>{
+  b.setAttribute('role','tab');b.setAttribute('aria-controls',b.dataset.tab+'Tab');b.onclick=()=>showTab(b.dataset.tab);
+  b.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const buttons=[...document.querySelectorAll('[data-tab]:not([hidden])')],i=buttons.indexOf(b);const dest=buttons[e.key==='Home'?0:e.key==='End'?buttons.length-1:(i+(e.key==='ArrowRight'?1:buttons.length-1))%buttons.length];dest.click();dest.focus();};
+});
+document.querySelectorAll('[data-panel]').forEach(p=>p.setAttribute('role','tabpanel'));
+function level(){return campaign[levelIndex];}
+function chooseLevel(){
+  const l=level();if(!l)return;
+  levelPassed=cleared>levelIndex;$('nextLevel').disabled=!levelPassed||levelIndex===campaign.length-1;$('nextLevel').textContent=levelPassed&&levelIndex===campaign.length-1?'Complete':'Next >';
+  $('levelTitle').textContent='Level '+l[0]+' — '+l[1];$('levelProgress').textContent=l[0]+' / '+campaign.length;
+  $('objective').textContent=l[4]==='solo'?'Survive until the cycle limit and remove at least 50% of the initial ground energy. No runtime faults.':'Defeat '+l[5]+' with no runtime faults.';
+  $('missionStatus').textContent=levelPassed?(levelIndex===campaign.length-1?'Campaign complete!':'Completed. Next level unlocked.'):'Not completed';
+  $('tipsBody').innerHTML='<h2>'+escapeHtml(l[1])+'</h2><p>'+escapeHtml(AntDocs.tips[levelIndex]||'Inspect the map and test one change at a time.')+'</p><h3>General strategy</h3><ul><li>Use the Docs tab for exact instruction syntax and operand rules.</li><li>Harvest only when it can replenish useful energy. Every instruction consumes a cycle.</li><li>Inspect selected ants in Debug; compare retained energy and action fees in Stats.</li><li>A winning run alone unlocks Next; the fixed map, seed and cycle cap cannot be overridden.</li></ul>';
+  invalidate();previewFixed(maps['campaign/'+l[2]]);message('Edit your colony, then Run.');
+}
+$('nextLevel').onclick=()=>{if(!levelPassed||levelIndex>=campaign.length-1)return;levelIndex++;store('ant-campaign-level',levelIndex);chooseLevel();};
+function clearResult(){$('resultBanner').hidden=true;}
+function invalidate(){
+  revision++;runRequest++;running=false;initialized=false;antId=null;
+  clearResult();frame=null;previewMap=null;updateReadouts();draw();
+  if(isCampaign&&ready)previewFixed(maps['campaign/'+level()?.[2]]);
+  else if(!isMap&&ready&&maps[$('map').value])previewFixed(maps[$('map').value]);
+}
+$('map').onchange=()=>{invalidate();if(maps[$('map').value])try{if(!AntMap.parse(maps[$('map').value]).grid.includes('1'))$('opponent').value='';}catch{}};
+$('seed').oninput=$('cycles').oninput=$('ruleText').oninput=()=>invalidate();
 async function engineCall(method,value){
   if(native)return post(method,method==='start'?JSON.stringify(value):String(value));
-  if(!wasm)throw Error('Native server unavailable. Run make wasm for file:// playback, or ./ant serve.');
+  if(!wasm)throw Error('Engine unavailable. Run ./rebuild for offline playback, or ./run.');
   const raw=method==='start'?wasm.ccall('ant_start','string',['string'],[JSON.stringify(value)]):wasm.ccall('ant_step','string',['number'],[value]);return JSON.parse(raw);
 }
-async function start(){if(busy||mode==='maps')return false;busy=true;try{
-  const l=mode==='campaign'?campaignLevel():null, map=l?maps['campaign/'+l[2]]:maps[$('map').value]||$('map').value, opponent=l?(l[4]==='solo'?[]:colonies[l[5]]):colonies[$('opponent').value];
-  const response=await engineCall('start',[l?l[3]:$('seed').value,map,l?'':$('cycles').value,$('ruleText').value,current,opponent||[]]);if(response.error)throw Error(response.error);initialized=true;frame=response;fit();update();message('Assembly valid');return true;
-}catch(e){message(e.message,true);initialized=false;return false;}finally{busy=false;}}
-async function advance(n){if(busy||mode==='maps')return;if(!initialized&&!(await start())){running=false;return;}busy=true;try{const res=await engineCall('step',n);if(res.error)throw Error(res.error);frame=res;update();if(frame.over){running=false;if(mode==='campaign'&&frame.winner===0&&frame.stats.faults===0){const l=campaignLevel();if(Number(l[0])===cleared+1){cleared++;localStorage.setItem('ant-campaign',JSON.stringify(cleared));refill();}message('Campaign cleared');}else message('Finished: '+frame.victory);}}catch(e){message(e.message,true);running=false;}finally{busy=false;}}
-$('run').onclick=async()=>{if(!initialized&&!(await start()))return;running=true;if(innerWidth<=780)showBoard(true);};$('pause').onclick=()=>running=false;$('step').onclick=()=>{running=false;advance(1);};$('reset').onclick=()=>{running=false;start();};$('validate').onclick=()=>{running=false;start();};
-$('seed').oninput=$('cycles').oninput=$('ruleText').oninput=()=>initialized=false;
-setInterval(()=>{if(running&&!busy)advance(Number($('speed').value));},55);
-function update(){
-  $('emptyBoard').style.display='none';$('cycle').textContent='Cycle '+frame.cycle+(frame.over?' · '+frame.victory:'');
-  const t=frame.stats?.teams||[];for(let i=0;i<2;i++){const p=i?'b':'a';$(p+'Energy').textContent=t[i]?Math.round(t[i].energy).toLocaleString():'—';$(p+'Ants').textContent=t[i]?t[i].awake+'/'+t[i].ants+' awake':'No opponent';}
-  const ant=frame.ants.find(a=>a.id===antId);if(ant){$('antDetails').textContent=JSON.stringify(ant,null,2);}else if(antId)$('antDetails').textContent='Ant no longer present';draw();
+async function start(){
+  if(busy||isMap||!ready)return false;busy=true;const rev=revision;
+  try{
+    const l=isCampaign?level():null, map=l?maps['campaign/'+l[2]]:maps[$('map').value]||$('map').value;
+    const opponent=l?(l[4]==='solo'?[]:assets.colonies[l[5]]):colonies[$('opponent').value];
+    if(!map||!current.length)throw Error('Choose a map and colony first.');
+    const response=await engineCall('start',[l?l[3]:$('seed').value,map,l?'':$('cycles').value,l?'':$('ruleText').value,current,opponent||[]]);
+    if(rev!==revision)return false;if(response.error)throw Error(response.error);
+    initialized=true;previewMap=null;frame=response;antId=null;clearResult();fit();updateReadouts();message('Assembly valid');return true;
+  }catch(e){if(rev===revision){message(e.message,true);initialized=false;}return false;}finally{busy=false;}
 }
-function dimensions(){const r=canvas.getBoundingClientRect(),d=devicePixelRatio||1;if(canvas.width!==Math.round(r.width*d)||canvas.height!==Math.round(r.height*d)){canvas.width=Math.round(r.width*d);canvas.height=Math.round(r.height*d);}ctx.setTransform(d,0,0,d,0,0);return r;}
-function fit(){const r=canvas.getBoundingClientRect();if(!frame)return;camera.scale=Math.max(.2,Math.min(r.width/frame.width,r.height/frame.height)*.93);camera.x=(r.width-frame.width*camera.scale)/2;camera.y=(r.height-frame.height*camera.scale)/2;draw();}
-function draw(){const rect=dimensions();ctx.fillStyle='#070c12';ctx.fillRect(0,0,rect.width,rect.height);if(!frame)return;
-  const z=camera.scale,w=frame.width,h=frame.height;ctx.save();ctx.translate(camera.x,camera.y);ctx.scale(z,z);ctx.fillStyle='#17232c';ctx.fillRect(0,0,w,h);
-  for(let i=0;i<w*h;i++){const x=i%w,y=Math.floor(i/w),terrain=frame.terrain[i],food=frame.food[i]||0;ctx.fillStyle=terrain===1?'#455263':terrain===2?'#ad895e':food?'rgb('+Math.min(45+Math.log2(food+1)*4,100)+','+Math.min(90+Math.log2(food+1)*11,205)+',97)':'#182630';ctx.fillRect(x+.025,y+.025,.95,.95);}
-  for(const m of frame.marks||[]){ctx.fillStyle='#c6a4f2';ctx.fillRect(m[0]%w+.38,Math.floor(m[0]/w)+.38,.24,.24);}
-  for(const a of frame.ants||[]){const x=a.tile%w+.5,y=Math.floor(a.tile/w)+.5;ctx.fillStyle=a.team===0?'#91f0c8':'#ffc092';ctx.globalAlpha=a.energy>0?1:.35;ctx.beginPath();ctx.arc(x,y,.32,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;if(a.id===antId){ctx.strokeStyle='#fff';ctx.lineWidth=.08;ctx.stroke();if(a.radius>0){ctx.strokeStyle='#a3dcc9';ctx.lineWidth=.045;ctx.strokeRect(x-a.radius-.5,y-a.radius-.5,2*a.radius+1,2*a.radius+1);}}}
-  if(mapPaint){for(const [i,t] of mapPaint.grid.entries())if(t==='0'||t==='1'){ctx.fillStyle=t==='0'?'#91f0c8':'#ffc092';ctx.fillRect(i%w+.22,Math.floor(i/w)+.22,.56,.56);}}
-  ctx.restore();}
-function zoom(factor,x,y){const old=camera.scale;camera.scale=Math.max(.2,Math.min(80,old*factor));camera.x=x-(x-camera.x)*camera.scale/old;camera.y=y-(y-camera.y)*camera.scale/old;draw();}
+function finish(){
+  running=false;const won=frame.winner===0,pass=won&&(!isCampaign||frame.stats.faults===0),drawn=frame.winner<0&&frame.victory==='draw';
+  const banner=$('resultBanner');banner.className='result '+(pass?'win':drawn?'draw':'loss');
+  $('resultIcon').textContent=pass?'✓':drawn?'=':'×';
+  $('resultTitle').textContent=isCampaign?(pass?'Level complete':'Level failed'):(won?'Victory':drawn?'Draw':'Defeat');
+  const reason={military:'Military victory',resource:'Resource comparison at the cycle limit',depletion:'Ground-energy goal reached',failed:'Survival or ground-energy goal not met',draw:'Equal energy or neither team active'}[frame.victory]||frame.victory;
+  $('resultDetail').textContent=reason+' · '+number(frame.cycle)+' cycles'+(frame.stats.faults?' · '+number(frame.stats.faults)+' faults':'');
+  banner.hidden=false;
+  if(isCampaign){
+    if(pass){
+      levelPassed=true;cleared=Math.max(cleared,levelIndex+1);store('ant-campaign',cleared);
+      $('nextLevel').disabled=levelIndex===campaign.length-1;
+      $('nextLevel').textContent=levelIndex===campaign.length-1?'Complete':'Next >';
+      $('missionStatus').textContent=levelIndex===campaign.length-1?'Campaign complete!':'Completed. Next level unlocked.';
+    }else if(!levelPassed)$('missionStatus').textContent='Try again.';
+  }
+  message(isCampaign?'Campaign: '+(pass?'cleared':'not cleared'): 'Finished: '+frame.victory);
+}
+async function advance(n){
+  if(busy||isMap||!ready)return;
+  if(!initialized&&!(await start())){running=false;return;}
+  if(frame.over){running=false;return;}
+  busy=true;const rev=revision;
+  try{const res=await engineCall('step',n);if(rev!==revision)return;if(res.error)throw Error(res.error);frame=res;updateReadouts();draw();if(frame.over)finish();}
+  catch(e){if(rev===revision){message(e.message,true);running=false;initialized=false;}}
+  finally{busy=false;}
+}
+$('run').onclick=async()=>{if(busy||!ready)return;const request=++runRequest;if((!initialized||frame?.over)&&!(await start()))return;if(request!==runRequest)return;running=true;if(innerWidth<=780)showBoard(true);};
+$('pause').onclick=()=>{running=false;runRequest++;};
+$('step').onclick=()=>{running=false;runRequest++;advance(1);};
+$('reset').onclick=()=>{running=false;runRequest++;start();};
+$('validate').onclick=()=>{running=false;runRequest++;start();};
+$('dismissResult').onclick=clearResult;
+setInterval(()=>{if(running&&!busy)advance(Number($('speed').value));},55);
+function updateReadouts(){
+  const live=frame&&!previewMap, stats=live?frame.stats:null;
+  if(isCampaign&&stats&&!frame.over&&!levelPassed){
+    const depleted=stats.initialGround?100*(1-stats.ground/stats.initialGround):0;
+    $('missionStatus').textContent=level()?.[4]==='solo'?depleted.toFixed(1)+'% depleted · '+number(stats.faults)+' faults':number(stats.faults)+' faults · match in progress';
+  }
+  $('cycle').textContent=isMap?'Map editor':live?'Cycle '+number(frame.cycle):'Cycle 0';
+  const teams=stats?.teams||[];
+  for(let i=0;i<2;i++){const p=i?'b':'a',t=teams[i];$(p+'Energy').textContent=t?number(Math.round(t.energy)):'—';$(p+'Ants').textContent=t?t.awake+'/'+t.ants+' awake':'No run';}
+  const ant=live&&frame.ants.find(a=>a.id===antId);
+  if(ant){
+    $('debugHint').textContent='Ant '+ant.id+' · Team '+(ant.team?'B':'A')+' · '+ant.class;
+    $('antDetails').textContent=['Energy: '+ant.energy+'/'+ant.size,'Position: '+ant.tile%frame.width+', '+Math.floor(ant.tile/frame.width),'Instruction pointer: '+ant.ip+' (source line '+ant.line+')','Radius: '+ant.radius+'   Inbox: '+ant.inbox,'',...ant.registers.map((v,i)=>'r'+i+' = '+v),'','Private memory:',...ant.memory.map((v,i)=>'['+i+'] = '+v)].join('\n');
+  }else{$('debugHint').textContent='Select an ant on the map.';$('antDetails').textContent=antId?'Ant no longer present.':'No ant selected.';}
+  $('faultDetails').textContent=stats?number(stats.faults)+' fault(s)'+(stats.firstFault?'\n'+stats.firstFault:''):'No run yet.';
+  $('downloadReport').disabled=!stats;
+  if(!stats){$('statsBody').textContent='Run a colony to view statistics.';return;}
+  if($('statsTab').hidden)return;
+  const fields=[['Energy','energy'],['Ants','ants'],['Awake','awake'],['Peak ants','peak'],['Deaths','deaths'],['Faults','faults'],['Harvested','harvest']];
+  const cell=v=>'<td>'+escapeHtml(typeof v==='number'?number(v):v)+'</td>';
+  const head='<tr><th>Metric</th>'+teams.map((t,i)=>'<th>'+['A','B'][i]+' · '+escapeHtml(t.id)+'</th>').join('')+'</tr>';
+  let html='<table>'+head+fields.map(([label,k])=>'<tr><th>'+label+'</th>'+teams.map(t=>cell(t[k])).join('')+'</tr>').join('')+'</table>';
+  const depleted=stats.initialGround?(1-stats.ground/stats.initialGround)*100:0;
+  html+='<p>Ground energy: '+number(stats.ground)+' / '+number(stats.initialGround)+' ('+depleted.toFixed(1)+'% depleted)</p>';
+  for(const [title,key] of [['Births by class','births'],['Instruction executions','opcodes'],['Fees by instruction','fees']]){
+    const names=[...new Set(teams.flatMap(t=>Object.keys(t[key]||{})))].filter(k=>teams.some(t=>t[key][k]));
+    html+='<details '+(key==='births'?'open':'')+'><summary>'+title+'</summary><table>'+head+names.map(k=>'<tr><th>'+escapeHtml(k)+'</th>'+teams.map(t=>cell(t[key][k]||0)).join('')+'</tr>').join('')+'</table></details>';
+  }
+  const open=[...$('statsBody').querySelectorAll('details')].map(d=>d.open);$('statsBody').innerHTML=html;
+  $('statsBody').querySelectorAll('details').forEach((d,i)=>{if(open[i]!==undefined)d.open=open[i];});
+}
+$('statsMore').onclick=()=>{showTab('stats');updateReadouts();showBoard(false);};
+$('downloadReport').onclick=()=>{if(frame?.stats)download('run.json',JSON.stringify(frame.stats,null,2),'application/json');};
+$('rules').onclick=()=>$('ruleDialog').showModal();document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+function renderDocs(q=''){
+  const needle=q.trim().toLowerCase();
+  const groups=AntDocs.groups.map(([label,rows])=>[label,rows.filter(r=>r.join(' ').toLowerCase().includes(needle))]).filter(([,rows])=>rows.length);
+  $('docsBody').innerHTML=(!needle||AntDocs.intro.toLowerCase().includes(needle)?AntDocs.intro:'')+groups.map(([label,rows])=>'<h3>'+label+'</h3>'+rows.map(([op,syntax,example,desc])=>'<article class="instruction"><h4>'+escapeHtml(op)+'</h4><code>'+escapeHtml(syntax)+'</code><p>'+escapeHtml(desc)+'</p><pre>'+escapeHtml(example)+'</pre></article>').join('')).join('')||'<p>No matching instructions.</p>';
+}
+$('docSearch').oninput=e=>renderDocs(e.target.value);
+document.querySelector('[data-tab="stats"]').addEventListener('click',updateReadouts);
+function dimensions(){
+  const r=canvas.getBoundingClientRect(),d=devicePixelRatio||1;
+  if(canvas.width!==Math.round(r.width*d)||canvas.height!==Math.round(r.height*d)){canvas.width=Math.round(r.width*d);canvas.height=Math.round(r.height*d);}
+  ctx.setTransform(d,0,0,d,0,0);return r;
+}
+function fit(){
+  const r=canvas.getBoundingClientRect();if(!frame||!r.width||!r.height)return;
+  camera.scale=Math.max(.1,Math.min(r.width/frame.width,r.height/frame.height)*.94);
+  camera.x=(r.width-frame.width*camera.scale)/2;camera.y=(r.height-frame.height*camera.scale)/2;draw();
+}
+function draw(){
+  const rect=dimensions();ctx.fillStyle='#005b5b';ctx.fillRect(0,0,rect.width,rect.height);
+  $('emptyBoard').hidden=!!frame;$('boardInfo').textContent=frame?frame.width+' × '+frame.height:'';
+  if(!frame)return;
+  const z=camera.scale,w=frame.width,h=frame.height;ctx.save();ctx.translate(camera.x,camera.y);ctx.scale(z,z);
+  ctx.fillStyle='#4e5c33';ctx.fillRect(0,0,w,h);
+  const gap=z>=5?.035:0;
+  for(let i=0;i<w*h;i++){
+    const x=i%w,y=Math.floor(i/w),terrain=frame.terrain[i],food=frame.food[i]||0;
+    ctx.fillStyle=terrain===1?'#70777e':terrain===2?'#b99b61':food?'rgb('+Math.min(50+Math.log2(food+1)*3,100)+','+Math.min(100+Math.log2(food+1)*9,205)+',63)':'#516b3e';
+    ctx.fillRect(x+gap,y+gap,1-gap*2,1-gap*2);
+    if(food&&terrain&&z>=8){ctx.fillStyle='#77d351';ctx.fillRect(x+.32,y+.32,.36,.36);}
+  }
+  for(const m of frame.marks||[]){ctx.fillStyle='#dfbfff';ctx.fillRect(m[0]%w+.36,Math.floor(m[0]/w)+.36,.28,.28);}
+  for(const a of frame.ants||[]){
+    const x=a.tile%w+.5,y=Math.floor(a.tile/w)+.5;ctx.fillStyle=a.team===0?'#fff07a':'#f08e75';ctx.globalAlpha=a.energy>0?1:.37;ctx.beginPath();ctx.arc(x,y,.34,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
+    if(a.id===antId){ctx.strokeStyle='#fff';ctx.lineWidth=.08;ctx.stroke();if(a.radius>0){ctx.strokeStyle='#fff';ctx.lineWidth=.045;ctx.strokeRect(x-a.radius-.5,y-a.radius-.5,2*a.radius+1,2*a.radius+1);}}
+  }
+  if(previewMap)for(const [i,t] of previewMap.grid.entries())if(t==='0'||t==='1'){
+    const x=i%w,y=Math.floor(i/w);ctx.fillStyle=t==='0'?'#fff07a':'#f08e75';ctx.fillRect(x+.13,y+.13,.74,.74);
+    if(z>=10){ctx.fillStyle='#202020';ctx.font='bold .64px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(t==='0'?'A':'B',x+.5,y+.53);}
+  }
+  ctx.restore();
+}
+function zoom(factor,x,y){const old=camera.scale;camera.scale=Math.max(.1,Math.min(Math.max(old,120),old*factor));camera.x=x-(x-camera.x)*camera.scale/old;camera.y=y-(y-camera.y)*camera.scale/old;draw();}
+function tileAt(e){const r=canvas.getBoundingClientRect();return {x:Math.floor((e.clientX-r.left-camera.x)/camera.scale),y:Math.floor((e.clientY-r.top-camera.y)/camera.scale)};}
 canvas.onwheel=e=>{e.preventDefault();const r=canvas.getBoundingClientRect();zoom(Math.exp(-e.deltaY*.001),e.clientX-r.left,e.clientY-r.top);};
-canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);points.set(e.pointerId,{x:e.clientX,y:e.clientY});const ps=[...points.values()];gesture={moved:false,dist:ps.length===2?Math.hypot(ps[0].x-ps[1].x,ps[0].y-ps[1].y):0};};
-canvas.onpointermove=e=>{const old=points.get(e.pointerId);if(!old)return;const dx=e.clientX-old.x,dy=e.clientY-old.y;points.set(e.pointerId,{x:e.clientX,y:e.clientY});if(Math.hypot(dx,dy)>1)gesture.moved=true;const ps=[...points.values()],r=canvas.getBoundingClientRect();if(ps.length===2){const d=Math.hypot(ps[0].x-ps[1].x,ps[0].y-ps[1].y);if(gesture.dist)zoom(d/gesture.dist,(ps[0].x+ps[1].x)/2-r.left,(ps[0].y+ps[1].y)/2-r.top);gesture.dist=d;}else{camera.x+=dx;camera.y+=dy;draw();}};
-canvas.onpointerup=e=>{const r=canvas.getBoundingClientRect();if(frame&&gesture&&!gesture.moved&&points.size===1){let x=Math.floor((e.clientX-r.left-camera.x)/camera.scale),y=Math.floor((e.clientY-r.top-camera.y)/camera.scale);if(x>=0&&x<frame.width&&y>=0&&y<frame.height){if(mode==='maps')paintTile(x,y);else{antId=frame.ants.find(a=>a.tile===y*frame.width+x)?.id||null;$('inspector').open=true;update();}}}points.delete(e.pointerId);};canvas.onpointercancel=e=>points.delete(e.pointerId);$('fit').onclick=fit;
-new ResizeObserver(()=>{if(frame)fit();else draw();}).observe($('boardWrap'));
-function parseMap(text){const lines=text.split(/\r?\n/),at=lines.indexOf('map:');if(at<0)return null;const rows=[];let i=at+1;while(i<lines.length&&/^[.#%01a-z]+$/.test(lines[i]))rows.push(lines[i++]);if(!rows.length||!rows.every(r=>r.length===rows[0].length))return null;const foodLevels={},grid=rows.join('').split(''),w=rows[0].length,h=rows.length,food=grid.map(()=>0);for(const line of lines){const m=/^food ([a-z]) (\d+)$/.exec(line);if(m)foodLevels[m[1]]=Number(m[2]);}grid.forEach((c,i)=>food[i]=foodLevels[c]||0);for(const line of lines){const m=/^at (\d+) (\d+) (\d+)$/.exec(line);if(m){const index=Number(m[2])*w+Number(m[1]);if(index<food.length)food[index]=Number(m[3]);}}return{grid,food,w,h,cycles:Number(/^cycles: (\d+)/m.exec(text)?.[1]||8000)};}
-function drawMapPreview(){mapPaint=parseMap(mapDraft);if(!mapPaint){message('Map preview needs a rectangular grid',true);return;}const p=mapPaint;frame={width:p.w,height:p.h,terrain:p.grid.map(c=>c==='#'?1:c==='%'?2:0),food:p.food,ants:[],marks:[]};$('emptyBoard').style.display='none';fit();}
-function serializeMap(){const p=mapPaint;let rows=[];for(let y=0;y<p.h;y++)rows.push(p.grid.slice(y*p.w,(y+1)*p.w).map(c=>/[a-z]/.test(c)?'.':c).join(''));mapDraft=['antmap 1','name: '+$('mapName').value.replace(/\.antmap$/,''),'cycles: '+p.cycles,'map:',...rows,...p.food.flatMap((e,i)=>e?['at '+i%p.w+' '+Math.floor(i/p.w)+' '+e]:[]),''].join('\n');editor.value=mapDraft;highlight();drawMapPreview();}
-function paintTile(x,y){if(!mapPaint)return;const p=mapPaint,brush=$('paint').value;for(const i of $('mirror').checked?[y*p.w+x,(p.h-1-y)*p.w+p.w-1-x]:[y*p.w+x]){if(brush==='food'){p.food[i]=Math.max(0,Number($('foodAmount').value)||0);if(!/[01]/.test(p.grid[i]))p.grid[i]='.';}else{if(brush==='0'||brush==='1')p.grid=p.grid.map(c=>c===brush?'.':c);p.grid[i]=brush;p.food[i]=0;}}serializeMap();}
-$('resizeMap').onclick=()=>{const w=Math.max(2,Math.min(96,Number($('mapWidth').value)||16)),h=Math.max(2,Math.min(96,Number($('mapHeight').value)||16));mapPaint={w,h,grid:Array(w*h).fill('.'),food:Array(w*h).fill(0),cycles:8000};mapPaint.grid[0]='0';mapPaint.grid[w*h-1]='1';serializeMap();};
-async function loadMapFile(f){mapDraft=await f.text();$('mapName').value=f.name;editor.value=mapDraft;highlight();drawMapPreview();}
-$('importMap').onclick=()=>$('mapFile').click();$('mapFile').onchange=e=>{if(e.target.files[0])loadMapFile(e.target.files[0]);};$('exportMap').onclick=()=>download($('mapName').value,mapDraft);
-$('saveMap').onclick=async()=>{const name=$('mapName').value;if(!/^[\w-]+\.antmap$/.test(name)){message('Choose a valid .antmap filename',true);return;}maps[name]=mapDraft;remember();try{if(native)await post('save-map',JSON.stringify([name,mapDraft]));message('Map saved');refill();$('map').value=name;}catch(e){message(e.message,true);}};
-function showBoard(show){document.body.classList.toggle('board-view',show);$('mobileView').textContent=show?'Editor':'Board';requestAnimationFrame(fit);}
+function paintLine(a,b){
+  if(!mapDraft)return;
+  // Interpolate fast pointer movement so painting remains continuous.
+  const n=Math.max(Math.abs(b.x-a.x),Math.abs(b.y-a.y),1);
+  const amount=Number($('foodAmount').value);
+  if(brush==='food'&&(!Number.isSafeInteger(amount)||amount<0)){message('Enter a nonnegative whole food amount.',true);return;}
+  for(let i=0;i<=n;i++)AntMap.paint(mapDraft,Math.round(a.x+(b.x-a.x)*i/n),Math.round(a.y+(b.y-a.y)*i/n),brush,amount,$('mirror').checked);
+  renderMap(false);
+}
+canvas.onpointerdown=e=>{
+  canvas.setPointerCapture(e.pointerId);points.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  const ps=[...points.values()];gesture={moved:false,dist:ps.length===2?Math.hypot(ps[0].x-ps[1].x,ps[0].y-ps[1].y):0,paint:isMap&&brush!=='pan'&&!e.shiftKey&&e.button===0&&ps.length===1,last:tileAt(e)};
+  if(gesture.paint)paintLine(gesture.last,gesture.last);
+};
+canvas.onpointermove=e=>{
+  const old=points.get(e.pointerId);if(!old||!gesture)return;
+  const dx=e.clientX-old.x,dy=e.clientY-old.y;points.set(e.pointerId,{x:e.clientX,y:e.clientY});if(Math.hypot(dx,dy)>1)gesture.moved=true;
+  const ps=[...points.values()],r=canvas.getBoundingClientRect();
+  if(ps.length===2){gesture.paint=false;const d=Math.hypot(ps[0].x-ps[1].x,ps[0].y-ps[1].y);if(gesture.dist)zoom(d/gesture.dist,(ps[0].x+ps[1].x)/2-r.left,(ps[0].y+ps[1].y)/2-r.top);gesture.dist=d;}
+  else if(gesture.paint){const next=tileAt(e);if(next.x!==gesture.last.x||next.y!==gesture.last.y){paintLine(gesture.last,next);gesture.last=next;}}
+  else {camera.x+=dx;camera.y+=dy;draw();}
+};
+canvas.onpointerup=e=>{
+  if(!isMap&&frame&&!previewMap&&gesture&&!gesture.moved&&points.size===1){
+    const {x,y}=tileAt(e);if(x>=0&&x<frame.width&&y>=0&&y<frame.height){antId=frame.ants.find(a=>a.tile===y*frame.width+x)?.id??null;showTab('debug');updateReadouts();showBoard(false);draw();}
+  }
+  points.delete(e.pointerId);if(!points.size)gesture=null;
+};
+canvas.onpointercancel=e=>{points.delete(e.pointerId);if(!points.size)gesture=null;};
+$('fit').onclick=fit;new ResizeObserver(()=>{if(frame)fit();else draw();}).observe($('boardWrap'));
+function preview(p,refit=true){
+  previewMap=p;frame={width:p.w,height:p.h,terrain:p.grid.map(c=>c==='#'?1:c==='%'?2:0),food:p.food,ants:[],marks:[]};
+  if(refit)fit();draw();
+}
+function previewFixed(text){if(text)try{preview(AntMap.parse(text));}catch(e){message(e.message,true);}}
+function updateMapValidation(){
+  let valid=true,info='';
+  try{AntMap.validate(mapDraft);info=mapDraft.grid.includes('1')?'Valid duel map · two starts':'Valid solo map · one start';}
+  catch(e){valid=false;info=e.message;}
+  $('mapValidation').textContent=info;$('mapValidation').className=valid?'valid':'error';
+  for(const id of ['saveMap','exportMap','testMap'])$(id).disabled=!valid;
+}
+function renderMap(refit=true){preview(mapDraft,refit);updateMapValidation();}
+function loadDraft(p,filename){mapDraft=p;$('mapName').value=filename;$('mapWidth').value=p.w;$('mapHeight').value=p.h;$('mapCycles').value=p.cycles;renderMap();}
+function setBrush(value){brush=value;document.querySelectorAll('[data-brush]').forEach(b=>{const active=b.dataset.brush===value;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));});canvas.style.cursor=value==='pan'?'grab':'crosshair';}
+document.querySelectorAll('[data-brush]').forEach(b=>b.onclick=()=>setBrush(b.dataset.brush));
+$('newMap').onclick=()=>{$('editMapSelect').value='';loadDraft(AntMap.create(),'custom.antmap');message('New map.');};
+$('editMapSelect').onchange=()=>{const key=$('editMapSelect').value;if(!key)return;try{loadDraft(AntMap.parse(maps[key]),key);message('Opened '+key);}catch(e){message(e.message,true);}};
+$('resizeMap').onclick=()=>{
+  const w=Number($('mapWidth').value),h=Number($('mapHeight').value);
+  if(!Number.isInteger(w)||!Number.isInteger(h)||w<1||w>96||h<1||h>96){message('Dimensions must be whole numbers from 1 to 96.',true);return;}
+  mapDraft=AntMap.resize(mapDraft,w,h);renderMap();message('Resized; tiles outside the new dimensions were removed.');
+};
+$('mapCycles').oninput=()=>{mapDraft.cycles=Number($('mapCycles').value);updateMapValidation();};
+function filename(){const name=$('mapName').value.trim();if(!/^[\w-]+\.antmap$/.test(name))throw Error('Use a filename such as custom.antmap.');return name;}
+function mapContent(){const name=filename();return [name,AntMap.serialize(mapDraft)];}
+async function loadMapFile(f,forSandbox){
+  try{
+    const text=await f.text(),p=AntMap.parse(text),name=f.name;
+    if(forSandbox){
+      if(isCampaign)return;
+      if(maps[name]&&!confirm('Replace map '+name+'?'))return;
+      maps[name]=text;remember();refill();$('map').value=name;if(!p.grid.includes('1'))$('opponent').value='';invalidate();showTab('match');
+    }else{$('editMapSelect').value='';loadDraft(p,name);}
+    message('Imported '+name);
+  }catch(e){message(e.message,true);}
+}
+$('importMap').onclick=$('sandboxImportMap').onclick=()=>$('mapFile').click();
+$('mapFile').onchange=e=>{if(e.target.files[0])loadMapFile(e.target.files[0],!isMap);e.target.value='';};
+$('exportMap').onclick=()=>{try{const [name,content]=mapContent();download(name,content);}catch(e){message(e.message,true);}};
+async function saveMap(){
+  try{
+    const [name,content]=mapContent();
+    if(maps[name]&&$('editMapSelect').value!==name&&!confirm('Replace map '+name+'?'))return null;
+    if(native)await post('save-map',JSON.stringify([name,content]));
+    maps[name]=content;const saved=remember();refill();$('editMapSelect').value=name;
+    if(!native&&!saved)return null;message('Saved '+name);return name;
+  }catch(e){message(e.message,true);return null;}
+}
+$('saveMap').onclick=saveMap;
+$('testMap').onclick=async()=>{const name=await saveMap();if(name)location.href='index.html?map='+encodeURIComponent(name);};
+function showBoard(show){document.body.classList.toggle('board-view',show);$('mobileView').textContent=show?(isMap?'Tools':'Editor'):'Board';requestAnimationFrame(fit);}
 $('mobileView').onclick=()=>showBoard(!document.body.classList.contains('board-view'));
 const split=$('splitter');let splitDrag=false;
-function resizeEditor(n){n=Math.max(0,Math.min(100,n));document.documentElement.style.setProperty('--editor',n+'%');localStorage.setItem('ant-split',String(n));}
-resizeEditor(Number(localStorage.getItem('ant-split')??65));split.onpointerdown=e=>{split.setPointerCapture(e.pointerId);splitDrag=true;};split.onpointermove=e=>{if(splitDrag)resizeEditor(e.clientX/innerWidth*100);};split.onpointerup=()=>splitDrag=false;split.onkeydown=e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();resizeEditor(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--editor'))+(e.key==='ArrowLeft'?-5:5));}};
-$('ref').onclick=()=>{$('referenceBody').innerHTML='<p>One instruction per cycle. Values: literal, constant, r0–r7, read-only energy/pos-x/pos-y, [address], or read-only arrays <code>food[dx, dy]</code>, tags, obstacles, friends, enemies, marks, ttls. (0, 0) is here. <code>.radius R</code> (default 0) sees a square of radius R; walls do not occlude. <code>move dx, dy</code>, <code>attack dx, dy</code>, <code>spawn CLASS, dx, dy</code>, <code>deposit dx, dy, amount</code>, <code>build fx, fy, tx, ty</code> use offsets -1 through 1. <code>dirTo x1, y1, x2, y2 -&gt; dx, dy</code> gives a one-tile step. <code>goto LABEL if CONDITION</code> and <code>set d if CONDITION</code> accept comparisons (==, !=, &lt;, &lt;=, &gt;, &gt;=) or a truthy value. <code>and a, b -&gt; d</code> / <code>or a, b -&gt; d</code> write 0 or 1. <code>rand-dir -&gt; dx, dy</code> generates an adjacent direction.</p><p><code>argmax food where tags == GROUND within 1 -&gt; dx, dy, amount</code>, <code>argmin</code>, and <code>find enemies within 1 -&gt; dx, dy</code> search sensed tiles excluding self and outside; ties use row-major order. No result is (0,0) or (0,0,EMPTY). <code>spawn CLASS, dx, dy -&gt; d</code> optionally reports committed success. <code>CAPACITY</code>, <code>CONSTRUCTION_COST(CLASS)</code>, <code>SPAWN_COST(CLASS)</code>, <code>FEE_MOVE</code> and other fee constants use actual match rules.</p><p>Mark strength = remaining lifetime; strongest/weakest return dx, dy, value. Summaries cover the whole radius; counts exclude self, total food and marks include self. Broadcasts reach receivers whose own radius includes the sender. Queen construction cost (size + memory/code premiums + 100 × radius³, rounded up) must be at most 16,000 before the spawn fee. Memory uses mov. <code>.tune NAME INITIAL MIN MAX STEP</code> declares a colony-wide constant.</p><div class="ref-grid">'+assets.opcodes.map(o=>'<code>'+escapeHtml(o)+'</code>').join('')+'</div>';$('reference').showModal();};
-$('rules').onclick=()=>$('ruleDialog').showModal();$('statsMore').onclick=()=>{$('statBody').textContent=JSON.stringify(frame?.stats||{},null,2);$('statDialog').showModal();};$('downloadReport').onclick=()=>{if(frame?.stats)download('run.json',JSON.stringify(frame.stats,null,2),'application/json');};document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
-function loadScript(file){return new Promise((resolve,reject)=>{const s=document.createElement("script");s.src=file;s.onload=resolve;s.onerror=()=>reject(Error(file+" not built"));document.head.append(s);});}
-(async function boot(){try{if(['localhost','127.0.0.1','[::1]'].includes(location.hostname)){const res=await fetch(new URL('api/assets',document.baseURI));if(res.ok){assets=await res.json();native=true;}}}catch{}if(!native){try{await loadScript('web/assets.js');assets=window.ANT_ASSETS||assets;}catch{}try{await loadScript('web/engine.js');}catch{}}if(!native&&typeof createAntModule==='function'){try{wasm=await createAntModule();}catch(e){message(e.message,true);}}
-  $('backend').textContent=native?'Native C':wasm?'WebAssembly':'Engine not built';
-  colonies={...assets.colonies,...storage('ant-colonies-v3',{})};maps={...assets.maps,...storage('ant-maps',{})};campaign=assets.campaign.trim().split('\n').filter(Boolean).map(l=>l.split('|'));cleared=Number(storage('ant-campaign',0));refill();if(colonies['champion-1'])$('colony').value='champion-1';if(colonies['champion-2'])$('opponent').value='champion-2';loadCurrent($('colony').value);draw();if(!native&&!wasm)message('Build WebAssembly with ./rebuild, or run ./run.',true);
-})();
+function resizeEditor(n,persist=true){n=Number.isFinite(n)?Math.max(28,Math.min(72,n)):60;document.documentElement.style.setProperty('--editor',n+'%');if(persist)store('ant-split-'+mode,n);}
+resizeEditor(Number(storage('ant-split-'+mode,isMap?32:60)),false);
+split.onpointerdown=e=>{split.setPointerCapture(e.pointerId);splitDrag=true;};
+split.onpointermove=e=>{if(splitDrag)resizeEditor(e.clientX/innerWidth*100);};
+split.onpointerup=split.onpointercancel=()=>splitDrag=false;
+split.onkeydown=e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();resizeEditor(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--editor'))+(e.key==='ArrowLeft'?-5:5));}};
+function loadScript(file){return new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=file;s.onload=resolve;s.onerror=()=>reject(Error(file+' not built'));document.head.append(s);});}
+async function boot(){
+  $('editorPanel').inert=true;$('arenaPanel').inert=true;
+  const active=$(isCampaign?'campaignMode':isMap?'mapMode':'sandboxMode');active.classList.add('active');active.setAttribute('aria-current','page');
+  $('mission').hidden=!isCampaign;document.querySelector('[data-tab="tips"]').hidden=!isCampaign;document.querySelector('[data-tab="match"]').hidden=isCampaign;
+  $('panelTabs').hidden=isMap;$('mapControls').hidden=!isMap;$('simulationControls').hidden=isMap;$('stats').hidden=isMap;
+  $('editorTitle').textContent=isMap?'Map tools':'Colony editor';$('arenaTitle').textContent=isMap?'Map canvas':'Arena';
+  if(isMap){document.querySelectorAll('[data-panel]').forEach(p=>p.hidden=true);setBrush('.');}else showTab('editor');
+  renderDocs();message('Loading assets…');
+  try{if(['localhost','127.0.0.1','[::1]'].includes(location.hostname)){const res=await fetch(new URL('api/assets',document.baseURI));if(res.ok){assets=await res.json();native=true;}}}catch{}
+  if(!native){
+    try{await loadScript('web/assets.js');assets=window.ANT_ASSETS||assets;}catch{}
+    if(!isMap){try{await loadScript('web/engine.js');if(typeof createAntModule==='function')wasm=await createAntModule();}catch(e){message(e.message,true);}}
+  }
+  $('backend').textContent=native?'Native C':isMap?'Offline':wasm?'WebAssembly':'Engine not built';
+  colonies=Object.assign(Object.create(null),assets.colonies,storage('ant-colonies-v3',{}));maps=Object.assign(Object.create(null),assets.maps,storage('ant-maps',{}));
+  // Campaign fixtures and opponents always use the bundled versions, not local overrides.
+  for(const key of Object.keys(assets.maps))if(key.startsWith('campaign/'))maps[key]=assets.maps[key];
+  campaign=assets.campaign.trim().split('\n').filter(Boolean).map(l=>l.split('|'));
+  cleared=Math.max(0,Math.min(campaign.length,Math.floor(Number(storage('ant-campaign',0)))||0));
+  refill();ready=true;$('editorPanel').inert=false;$('arenaPanel').inert=false;
+  if(isMap){loadDraft(AntMap.create(),'custom.antmap');message('Choose a brush, then click or drag on the map.');return;}
+  if(colonies[isCampaign?'starter':'champion-1'])$('colony').value=isCampaign?'starter':'champion-1';
+  if(colonies['champion-2'])$('opponent').value='champion-2';
+  loadCurrent($('colony').value);
+  if(isCampaign){levelIndex=Math.max(0,Math.min(cleared,campaign.length-1,Math.floor(Number(storage('ant-campaign-level',cleared)))||0));store('ant-campaign-level',levelIndex);chooseLevel();}
+  else{
+    const requested=new URLSearchParams(location.search).get('map');
+    if(requested&&maps[requested]){$('map').value=requested;try{if(!AntMap.parse(maps[requested]).grid.includes('1'))$('opponent').value='';}catch{}showTab('match');}
+    invalidate();message('Edit a class, then check or run.');
+  }
+  if(!native&&!wasm)message('Build WebAssembly with ./rebuild, or run ./run.',true);
+}
+boot();

@@ -8,7 +8,8 @@ const port=18083, server=cp.spawn('./ant',['serve','--port',String(port)],{stdio
  const url='http://127.0.0.1:'+port;
  const get=async path=>{const r=await fetch(url+path);assert.equal(r.status,200);return r;};
  const html=await (await get('/')).text();assert.match(html,/web\/app\.js/);assert.match(html,/web\/style\.css/);
- for(const path of ['/web/app.js','/web/style.css','/web/assets.js']) await get(path);
+ for(const path of ['/web/app.js','/web/style.css','/web/assets.js','/web/map.js','/web/docs.js']) await get(path);
+ for(const [path,mode] of [['/index.html','sandbox'],['/campaign.html','campaign'],['/maps.html','maps']]) {const html=await (await get(path)).text();assert(html.includes('data-mode="'+mode+'"'));assert.match(html,/web\/app\.js/);}
  const native=await (await get('/api/assets')).json();
  assert.deepEqual(native,staticAssets);
  const expected=new Set();

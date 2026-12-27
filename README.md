@@ -11,6 +11,14 @@ A compact, self-contained programmable-ant simulation. One C99 engine, two inter
 
 Native build: POSIX, GCC/Clang, pthreads, libm. Node is needed for asset embedding, inspection, benchmarks and integration tests. For standalone browser play, activate Emscripten (emsdk) and run `./rebuild`, then open root `index.html`. The engine is embedded in web/engine.js; no runtime packages or server are required.
 
+The browser workspace has three pages, using the same native or Wasm engine:
+
+- **Sandbox** (`index.html`): edit assembly, import colony files under Colony, and choose the opponent, map, seed and cycle limit under Match. Import fixed `.antmap` files there; select None for solo testing.
+- **Campaign** (`campaign.html`): fixed levels and objectives. Run your colony, then click Next only after the level succeeds. Tips and the complete Ant 2.1 Docs are separate tabs.
+- **Map Editor** (`maps.html`): paint terrain, energy and spawn points, adjust size and cycle limit, import/export maps, or save and open a map in Sandbox. Select Pan or hold Shift to move the viewport; scroll to zoom.
+
+Click an ant to inspect its registers and private memory. Stats includes per-team resource and execution reports. Browser progress and custom assets use local storage; serve the pages from the same HTTP origin for reliable sharing between pages.
+
 **GitHub Pages:** set Settings → Pages → Source to GitHub Actions. The included workflow builds and verifies WebAssembly and deploys the complete static site on every push to main. For branch-root publishing instead, run `./rebuild`, force-add generated web/engine.js, and push. `make dist` also produces a self-contained dist/ directory. The current archive includes all sources and static assets; web/engine.js is generated, not prebuilt.
 
 ```sh
