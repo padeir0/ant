@@ -1,0 +1,63 @@
+.class larva
+.size 1200
+.radius 1
+.memory 0
+loop:
+    enemy-count -> r0
+    goto defend if r0
+    energy -> r1
+    set-l r1, 1150 -> r0
+    goto eat if r0
+    goto loop
+eat:
+    set-ge food[0,0], MIN_FOOD -> r0
+    goto harvest_now if r0
+    goto loop
+harvest_now:
+    harvest
+    goto loop
+defend:
+    energy -> r1
+    set-ge r1, 1150 -> r0
+    goto loop if r0
+    goto fight0 if enemies[0,-1]
+    goto fight1 if enemies[1,0]
+    goto fight2 if enemies[0,1]
+    goto fight3 if enemies[-1,0]
+    goto fight4 if enemies[-1,-1]
+    goto fight5 if enemies[1,-1]
+    goto fight6 if enemies[1,1]
+    goto fight7 if enemies[-1,1]
+    goto loop
+fight0:
+    attack 0,-1
+    goto fight0 if enemies[0,-1]
+    goto loop
+fight1:
+    attack 1,0
+    goto fight1 if enemies[1,0]
+    goto loop
+fight2:
+    attack 0,1
+    goto fight2 if enemies[0,1]
+    goto loop
+fight3:
+    attack -1,0
+    goto fight3 if enemies[-1,0]
+    goto loop
+fight4:
+    attack -1,-1
+    goto fight4 if enemies[-1,-1]
+    goto loop
+fight5:
+    attack 1,-1
+    goto fight5 if enemies[1,-1]
+    goto loop
+fight6:
+    attack 1,1
+    goto fight6 if enemies[1,1]
+    goto loop
+fight7:
+    attack -1,1
+    goto fight7 if enemies[-1,1]
+    goto loop

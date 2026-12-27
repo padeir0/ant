@@ -1,0 +1,329 @@
+.class scout
+.size 3200
+.radius 1
+.memory 12
+.const FULL 3150
+.const BIRTH 2900
+.const LEAN 2800
+; [0:1] heading, [2] dry actions, [3] sleep countdown, [4] birth cooldown.
+; [5:6] target, [7] mode (0=peace,1=contact), [8] birth type,
+; [9] prior energy, [10:11] previous absolute position.
+; r3:r4 is the selected legal step or adjacent target.
+loop:
+    energy -> r7
+    set-g [4], 0 -> r0
+    sub [4], r0 -> [4]
+    mov 0 -> [7]
+    enemy-count -> r0
+    goto contact if r0
+peace:
+    set-l r7, FULL -> r0
+    goto refill if r0
+    goto production
+refill:
+    set-ge food[0,0], MIN_FOOD -> r0
+    goto eat if r0
+production:
+    goto forage if [4]
+    total-energy -> r2
+    friend-count -> r0
+    set-ge r0, 9 -> r0
+    goto forage if r0
+    set-ge r7, BIRTH -> r0
+    set-ge r2, RICH -> r1
+    mul r0,r1 -> r0
+    goto big_birth if r0
+    set-ge r7, LEAN -> r0
+    set-ge r2, LEAN_FOOD -> r1
+    mul r0,r1 -> r0
+    goto small_birth if r0
+    goto forage
+contact:
+    mov 1 -> [7]
+    goto adjacent if [4]
+    set-ge r7, FULL -> r0
+    goto combat_birth if r0
+    goto adjacent
+combat_birth:
+    goto combat_next0 if tags[0,-1]
+    spawn larva,0,-1
+    mov 4 -> [4]
+    goto loop
+combat_next0:
+    goto combat_next1 if tags[1,0]
+    spawn larva,1,0
+    mov 4 -> [4]
+    goto loop
+combat_next1:
+    goto combat_next2 if tags[0,1]
+    spawn larva,0,1
+    mov 4 -> [4]
+    goto loop
+combat_next2:
+    goto combat_next3 if tags[-1,0]
+    spawn larva,-1,0
+    mov 4 -> [4]
+    goto loop
+combat_next3:
+    goto combat_next4 if tags[-1,-1]
+    spawn larva,-1,-1
+    mov 4 -> [4]
+    goto loop
+combat_next4:
+    goto combat_next5 if tags[1,-1]
+    spawn larva,1,-1
+    mov 4 -> [4]
+    goto loop
+combat_next5:
+    goto combat_next6 if tags[1,1]
+    spawn larva,1,1
+    mov 4 -> [4]
+    goto loop
+combat_next6:
+    goto combat_next7 if tags[-1,1]
+    spawn larva,-1,1
+    mov 4 -> [4]
+    goto loop
+combat_next7:
+    goto adjacent
+adjacent:
+    goto fight0 if enemies[0,-1]
+    goto fight1 if enemies[1,0]
+    goto fight2 if enemies[0,1]
+    goto fight3 if enemies[-1,0]
+    goto fight4 if enemies[-1,-1]
+    goto fight5 if enemies[1,-1]
+    goto fight6 if enemies[1,1]
+    goto fight7 if enemies[-1,1]
+    goto peace
+fight0:
+    mov 0 -> r3
+    mov -1 -> r4
+    goto bite
+fight1:
+    mov 1 -> r3
+    mov 0 -> r4
+    goto bite
+fight2:
+    mov 0 -> r3
+    mov 1 -> r4
+    goto bite
+fight3:
+    mov -1 -> r3
+    mov 0 -> r4
+    goto bite
+fight4:
+    mov -1 -> r3
+    mov -1 -> r4
+    goto bite
+fight5:
+    mov 1 -> r3
+    mov -1 -> r4
+    goto bite
+fight6:
+    mov 1 -> r3
+    mov 1 -> r4
+    goto bite
+fight7:
+    mov -1 -> r3
+    mov 1 -> r4
+    goto bite
+bite:
+    attack r3,r4
+    attack r3,r4
+    attack r3,r4
+    energy -> r7
+    set-ge r7, FULL -> r0
+    goto loop if r0
+    goto bite if enemies[r3,r4]
+    goto loop
+big_birth:
+    mov 1 -> [8]
+    goto birth_scan
+small_birth:
+    mov 0 -> [8]
+birth_scan:
+    rand 8 -> r1
+    mov 8 -> r2
+birth_try:
+    set-ge r1, 4 -> r0
+    add r1,r0 -> r0
+    mod r0,3 -> r3
+    div r0,3 -> r4
+    floor r4 -> r4
+    sub r3,1 -> r3
+    sub r4,1 -> r4
+    goto birth_next if tags[r3,r4]
+    goto spawn_pick if [7]
+    set-g food[r3,r4], 20 -> r0
+    goto birth_next if r0
+spawn_pick:
+    energy -> [9]
+    goto spawn_big if [8]
+    spawn larva,r3,r4
+    goto birth_result
+spawn_big:
+    spawn larva,r3,r4
+birth_result:
+    energy -> r7
+    sub [9],r7 -> r0
+    set-g r0, 100 -> r0
+    goto loop if r0
+    mov BACKOFF -> [4]
+    goto birth_done
+birth_next:
+    add r1,1 -> r1
+    mod r1,8 -> r1
+    sub r2,1 -> r2
+    goto birth_try if r2
+    mov BACKOFF -> [4]
+birth_done:
+    goto adjacent if [7]
+    goto forage
+eat:
+    harvest
+    mov 0 -> [2]
+    mov 0 -> [3]
+    goto loop
+forage:
+    set-l r7, FULL -> r0
+    goto search_food if r0
+    goto wander
+search_food:
+    total-energy -> r0
+    goto food_scan if r0
+    goto wander
+food_scan:
+    set-ge food[0,-1], MIN_FOOD -> r0
+    goto food0 if r0
+nextfood0:
+    set-ge food[1,0], MIN_FOOD -> r0
+    goto food1 if r0
+nextfood1:
+    set-ge food[0,1], MIN_FOOD -> r0
+    goto food2 if r0
+nextfood2:
+    set-ge food[-1,0], MIN_FOOD -> r0
+    goto food3 if r0
+nextfood3:
+    set-ge food[-1,-1], MIN_FOOD -> r0
+    goto food4 if r0
+nextfood4:
+    set-ge food[1,-1], MIN_FOOD -> r0
+    goto food5 if r0
+nextfood5:
+    set-ge food[1,1], MIN_FOOD -> r0
+    goto food6 if r0
+nextfood6:
+    set-ge food[-1,1], MIN_FOOD -> r0
+    goto food7 if r0
+nextfood7:
+    goto wander
+food0:
+    goto nextfood0 if tags[0,-1]
+    mov 0 -> r3
+    mov -1 -> r4
+    goto foodstep
+food1:
+    goto nextfood1 if tags[1,0]
+    mov 1 -> r3
+    mov 0 -> r4
+    goto foodstep
+food2:
+    goto nextfood2 if tags[0,1]
+    mov 0 -> r3
+    mov 1 -> r4
+    goto foodstep
+food3:
+    goto nextfood3 if tags[-1,0]
+    mov -1 -> r3
+    mov 0 -> r4
+    goto foodstep
+food4:
+    goto nextfood4 if tags[-1,-1]
+    mov -1 -> r3
+    mov -1 -> r4
+    goto foodstep
+food5:
+    goto nextfood5 if tags[1,-1]
+    mov 1 -> r3
+    mov -1 -> r4
+    goto foodstep
+food6:
+    goto nextfood6 if tags[1,1]
+    mov 1 -> r3
+    mov 1 -> r4
+    goto foodstep
+food7:
+    goto nextfood7 if tags[-1,1]
+    mov -1 -> r3
+    mov 1 -> r4
+    goto foodstep
+foodstep:
+    mov 0 -> [2]
+    mov 0 -> [3]
+    goto step
+wander:
+    set-l r7, 350 -> r0
+    goto loop if r0
+    goto idle if [3]
+    set-ge [2],DRY -> r0
+    goto nap if r0
+    rand TURN -> r0
+    set-e r0,0 -> r0
+    goto turn if r0
+    mov [0] -> r3
+    mov [1] -> r4
+    goto obstructed if tags[r3,r4]
+    goto step
+obstructed:
+    goto turn
+turn:
+    rand 8 -> r1
+    mov 8 -> r2
+    mov 0 -> [5]
+    mov 0 -> [6]
+    position -> r5,r6
+turn_try:
+    set-ge r1,4 -> r0
+    add r1,r0 -> r0
+    mod r0,3 -> r3
+    div r0,3 -> r4
+    floor r4 -> r4
+    sub r3,1 -> r3
+    sub r4,1 -> r4
+    goto turn_next if tags[r3,r4]
+    add r5,r3 -> r0
+    set-e r0,[10] -> r0
+    add r6,r4 -> r7
+    set-e r7,[11] -> r7
+    mul r0,r7 -> r0
+    goto reverse if r0
+    goto step
+reverse:
+    mov r3 -> [5]
+    mov r4 -> [6]
+turn_next:
+    add r1,1 -> r1
+    mod r1,8 -> r1
+    sub r2,1 -> r2
+    goto turn_try if r2
+    mov [5] -> r3
+    mov [6] -> r4
+    goto loop if tags[r3,r4]
+    goto step
+step:
+    goto loop if tags[r3,r4]
+    position -> [10],[11]
+    move r3,r4
+    mov r3 -> [0]
+    mov r4 -> [1]
+    add [2],1 -> [2]
+    goto loop
+nap:
+    rand NAP -> [3]
+    add [3],NAP -> [3]
+    sub DRY,12 -> [2]
+idle:
+    sub [3],1 -> [3]
+    goto loop
