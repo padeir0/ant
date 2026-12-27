@@ -11,6 +11,7 @@ const AntI18n=(()=>{
   "Board": "Mapa",
   "Level": "Fase",
   "Not completed": "Não concluída",
+  "< Previous": "< Anterior",
   "Next >": "Próxima >",
   "Editor tools": "Ferramentas de edição",
   "Editor": "Editor",

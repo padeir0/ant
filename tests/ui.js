@@ -131,6 +131,7 @@ const tab=(page,name)=>page.locator('[data-tab="'+name+'"]').click();
   assert.equal(await page.locator('html').getAttribute('lang'),'pt-BR');
   assert.equal(await page.locator('#editorTitle').textContent(),'Campanha');
   assert.match(await page.locator('#levelTitle').textContent(),/Fase 1 — Primeira coleta/);
+  assert.equal(await page.locator('#previousLevel').textContent(),'< Anterior');assert(await page.locator('#previousLevel').isDisabled());
   await tab(page,'tips');assert.match(await page.locator('#tipsBody').textContent(),/Comece com um laço/);
   await tab(page,'docs');await page.locator('#docSearch').fill('Registradores');
   assert.match(await page.locator('#docsBody').textContent(),/Registradores e operandos/);
@@ -170,7 +171,7 @@ const tab=(page,name)=>page.locator('[data-tab="'+name+'"]').click();
   assert.equal(await page.locator('#code').inputValue(),sandboxQueen,'campaign must use its own original starter');
   // Native campaign: original starter fails level 1, a hand-edited queen succeeds.
 
-  assert(await page.locator('#nextLevel').isDisabled());assert.equal(await page.locator('#mission').isVisible(),true);
+  assert(await page.locator('#nextLevel').isDisabled());assert(await page.locator('#previousLevel').isDisabled());assert.equal(await page.locator('#mission').isVisible(),true);
   assert.equal(await page.locator('[data-tab="match"]').isVisible(),false);
   await page.locator('#validate').click();await page.waitForFunction(()=>document.querySelector('#diagnostic').textContent==='Assembly valid');
   const campaignAnt=await page.evaluate(()=>{const a=frame.ants.find(a=>a.team===0),r=canvas.getBoundingClientRect();return {x:r.x+camera.x+(a.tile%frame.width+.5)*camera.scale,y:r.y+camera.y+(Math.floor(a.tile/frame.width)+.5)*camera.scale};});
@@ -188,6 +189,19 @@ const tab=(page,name)=>page.locator('[data-tab="'+name+'"]').click();
   assert(await page.locator('#nextLevel').isEnabled());
   await page.reload();await backend(page);assert.equal(await page.locator('#code').inputValue(),solution);assert.match(await page.locator('#levelTitle').innerText(),/Level 1/);assert(await page.locator('#nextLevel').isEnabled());
   await page.locator('#nextLevel').click();assert.match(await page.locator('#levelTitle').innerText(),/Level 2/);assert(await page.locator('#nextLevel').isDisabled());
+  assert(await page.locator('#previousLevel').isEnabled());
+  const progressBefore=await page.evaluate(()=>localStorage.getItem('ant-campaign'));
+  await page.locator('#previousLevel').click();
+  assert.match(await page.locator('#levelTitle').innerText(),/Level 1/);
+  assert(await page.locator('#previousLevel').isDisabled());assert(await page.locator('#nextLevel').isEnabled());
+  assert.equal(await page.locator('#code').inputValue(),solution);
+  assert.equal(await page.locator('#resultBanner').isVisible(),false);
+  await page.reload();await backend(page);
+  assert.match(await page.locator('#levelTitle').innerText(),/Level 1/);
+  assert.equal(await page.locator('#code').inputValue(),solution);
+  assert.equal(await page.evaluate(()=>localStorage.getItem('ant-campaign')),progressBefore);
+  await page.locator('#nextLevel').click();assert.match(await page.locator('#levelTitle').innerText(),/Level 2/);
+  assert(await page.locator('#nextLevel').isDisabled());assert(await page.locator('#previousLevel').isEnabled());
   // Visual map editor: paint, move start, resize, export, and import into sandbox.
   await page.locator('#editorPanel .title-menu').click();await page.locator('.launcher-choice[href="sandbox.html"]').click();await backend(page);
   assert.equal(await page.locator('#code').inputValue(),sandboxDraft,'campaign changes must not affect sandbox');

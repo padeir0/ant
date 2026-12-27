@@ -9,7 +9,7 @@ document.body.innerHTML=`
     <div class="titlebar"><a class="title-menu" href="index.html" aria-label="Main menu" data-tr-aria-label="Main menu" data-tr="Menu">Menu</a><strong id="editorTitle" data-tr="Colony editor">Colony editor</strong><span class="spacer"></span><span id="backend" role="status" data-tr="Connecting…">Connecting…</span><button id="mobileView" type="button" data-tr="Board">Board</button></div>
     <section id="mission" hidden>
       <div class="mission-row"><strong id="levelTitle" data-tr="Level">Level</strong><span id="levelProgress"></span></div>
-      <p id="objective"></p><div class="mission-row"><span id="missionStatus" data-tr="Not completed">Not completed</span><button id="nextLevel" disabled data-tr="Next &gt;">Next &gt;</button></div>
+      <p id="objective"></p><div class="mission-row"><span id="missionStatus" data-tr="Not completed">Not completed</span><div id="levelNav" class="button-row"><button id="previousLevel" disabled data-tr="&lt; Previous">&lt; Previous</button><button id="nextLevel" disabled data-tr="Next &gt;">Next &gt;</button></div></div>
     </section>
     <div id="panelTabs" class="panel-tabs" role="tablist" aria-label="Editor tools" data-tr-aria-label="Editor tools">
       <button data-tab="editor" data-tr="Editor">Editor</button><button data-tab="colony" data-tr="Colony">Colony</button><button data-tab="match" data-tr="Match">Match</button><button data-tab="stats" data-tr="Stats">Stats</button><button data-tab="tips" data-tr="Tips">Tips</button><button data-tab="docs" data-tr="Docs">Docs</button>
@@ -242,9 +242,15 @@ document.querySelectorAll('[data-tab]').forEach(b=>{
 });
 document.querySelectorAll('[data-panel]').forEach(p=>p.setAttribute('role','tabpanel'));
 function level(){return campaign[levelIndex];}
+function updateLevelNavigation(){
+  levelPassed=cleared>levelIndex;
+  $('previousLevel').disabled=levelIndex<=0;
+  $('nextLevel').disabled=!levelPassed||levelIndex===campaign.length-1;
+  $('nextLevel').textContent=t(levelPassed&&levelIndex===campaign.length-1?'Complete':'Next >');
+}
 function chooseLevel(){
   const l=level();if(!l)return;
-  levelPassed=cleared>levelIndex;$('nextLevel').disabled=!levelPassed||levelIndex===campaign.length-1;$('nextLevel').textContent=t(levelPassed&&levelIndex===campaign.length-1?'Complete':'Next >');
+  updateLevelNavigation();
   $('levelTitle').textContent=t('Level {0} — {1}',l[0],t(l[1]));$('levelProgress').textContent=l[0]+' / '+campaign.length;
   $('objective').textContent=l[4]==='solo'?t('Survive until the cycle limit and remove at least 50% of the initial ground energy. No runtime faults.'):t('Defeat {0} with no runtime faults.',l[5]);
   $('missionStatus').textContent=t(levelPassed?(levelIndex===campaign.length-1?'Campaign complete!':'Completed. Next level unlocked.'):'Not completed');
@@ -257,7 +263,16 @@ function chooseLevel(){
   ].map(key=>'<li>'+escapeHtml(t(key))+'</li>').join('')+'</ul>';
   invalidate();previewFixed(maps['campaign/'+l[2]]);message('Edit your colony, then Run.');
 }
-$('nextLevel').onclick=()=>{if(!levelPassed||levelIndex>=campaign.length-1)return;levelIndex++;store('ant-campaign-level',levelIndex);chooseLevel();};
+function navigateLevel(delta){
+  if(delta!==-1&&delta!==1)return;
+  const destination=levelIndex+delta;
+  // cleared is the number of completed levels, not the selected level.
+  // Never advance past the unlocked frontier or change progress on navigation.
+  if(!isCampaign||!ready||destination<0||destination>=campaign.length||destination>cleared)return;
+  levelIndex=destination;store('ant-campaign-level',levelIndex);chooseLevel();
+}
+$('previousLevel').onclick=()=>navigateLevel(-1);
+$('nextLevel').onclick=()=>navigateLevel(1);
 function clearResult(){$('resultBanner').hidden=true;}
 function invalidate(){
   revision++;runRequest++;running=false;initialized=false;clearSelection();runSources=null;
@@ -296,9 +311,8 @@ function finish(){
   banner.hidden=false;
   if(isCampaign){
     if(pass){
-      levelPassed=true;cleared=Math.max(cleared,levelIndex+1);store('ant-campaign',cleared);
-      $('nextLevel').disabled=levelIndex===campaign.length-1;
-      $('nextLevel').textContent=t(levelIndex===campaign.length-1?'Complete':'Next >');
+      cleared=Math.max(cleared,levelIndex+1);store('ant-campaign',cleared);
+      updateLevelNavigation();
       $('missionStatus').textContent=t(levelIndex===campaign.length-1?'Campaign complete!':'Completed. Next level unlocked.');
     }else if(!levelPassed)$('missionStatus').textContent=t('Try again.');
   }

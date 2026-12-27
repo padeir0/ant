@@ -30,6 +30,7 @@ test: all assets
 	node tests/debugger.js
 	node tests/tutorial.js
 	node tests/i18n.js
+	node tests/campaign-navigation.js
 clean:
 	rm -f ant antquery web/engine.js
 	rm -rf dist
