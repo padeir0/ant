@@ -1,0 +1,24 @@
+.class reserve
+.size 3400
+.radius 1
+.memory 0
+
+; Stationary reservoir. Defend first; move only to free a food tile.
+loop:
+    find enemies within 1 -> r0, r1
+    or r0, r1 -> r2
+    goto defend if r2
+    goto loop if food[0, 0] == 0
+    goto eat if energy < 3350
+    argmin food where tags == GROUND within 1 -> r0, r1, r2
+    goto loop if r2 == EMPTY
+    goto loop if r2 >= food[0, 0]
+    move r0, r1
+    goto loop
+eat:
+    harvest
+    goto loop
+defend:
+    attack r0, r1
+    goto defend if enemies[r0, r1]
+    goto loop

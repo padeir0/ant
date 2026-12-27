@@ -1,0 +1,11 @@
+{
+  "id": "locksmith",
+  "name": "Locksmith",
+  "queen": "queen",
+  "files": [
+    "queen.ant",
+    "cache.ant",
+    "miner.ant",
+    "reserve.ant"
+  ]
+}

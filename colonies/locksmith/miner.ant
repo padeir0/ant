@@ -1,0 +1,200 @@
+.class miner
+.size 6000
+.radius 2
+.memory 24
+
+; Private memory: 0..7 = X offsets, 8..15 = Y offsets.
+.const HEADING 16
+.const CONTOUR 17
+.const CONTOUR_STEPS 18
+.const TURN_SIGN 20
+
+; Exploration budget and local trail.
+.const TRAIL 3399
+.const TRAIL_TTL 120
+.const CONTOUR_LIMIT 30
+.const HARVEST_TARGET 5800
+.const EXPLORE_RESERVE 2280
+.const SAND_RESERVE 2400
+
+; Eight directions in clockwise order, east first.
+    mov 1 -> [0]
+    mov 0 -> [8]
+    mov 1 -> [1]
+    mov 1 -> [9]
+    mov 0 -> [2]
+    mov 1 -> [10]
+    mov -1 -> [3]
+    mov 1 -> [11]
+    mov -1 -> [4]
+    mov 0 -> [12]
+    mov -1 -> [5]
+    mov -1 -> [13]
+    mov 0 -> [6]
+    mov -1 -> [14]
+    mov 1 -> [7]
+    mov -1 -> [15]
+    rand 8 -> [HEADING]
+    mov 1 -> [TURN_SIGN]
+
+    ; Choose inward movement at a sensed edge. No absolute coordinates.
+    goto left_edge if tags[-2, 0] == OUTSIDE
+    goto right_edge if tags[2, 0] == OUTSIDE
+    goto top_edge if tags[0, -2] == OUTSIDE
+    goto bottom_edge if tags[0, 2] == OUTSIDE
+    goto loop
+left_edge:
+    mov 0 -> [HEADING]
+    goto left_other if tags[0, -2] != OUTSIDE
+    mov 1 -> [HEADING]
+    goto loop
+left_other:
+    goto loop if tags[0, 2] != OUTSIDE
+    mov 7 -> [HEADING]
+    goto loop
+right_edge:
+    mov 4 -> [HEADING]
+    goto right_other if tags[0, 2] != OUTSIDE
+    mov 5 -> [HEADING]
+    goto loop
+right_other:
+    goto loop if tags[0, -2] != OUTSIDE
+    mov 3 -> [HEADING]
+    goto loop
+top_edge:
+    mov 2 -> [HEADING]
+    goto loop
+bottom_edge:
+    mov 6 -> [HEADING]
+
+; Threats outrank production, feeding and exploration.
+loop:
+    find enemies within 1 -> r0, r1
+    or r0, r1 -> r2
+    goto defend if r2
+harvest_here:
+    goto nearby if food[0, 0] <= 5
+    goto eat if energy < HARVEST_TARGET
+    goto store
+eat:
+    harvest
+    goto loop
+nearby:
+    argmax food where tags == GROUND within 1 -> r0, r1, r2
+    goto far if r2 <= 10
+    goto store if energy >= HARVEST_TARGET
+    goto step
+
+; Create capacity only when food is available and the mobile ant is nearly full.
+store:
+    argmin food where tags == GROUND within 1 -> r0, r1, r2
+    goto explore if r2 == EMPTY
+    spawn reserve, r0, r1 -> r2
+    goto loop if r2
+    goto explore
+
+; Look beyond adjacent tiles. Movement is still one legal step at a time.
+far:
+    argmax food where tags == GROUND -> r0, r1, r2
+    goto sand_search if r2 <= 20
+    dirTo 0, 0, r0, r1 -> r0, r1
+    goto sand_search if marks[r0, r1] == TRAIL
+    goto trail_step if tags[r0, r1] == GROUND
+    goto dig if tags[r0, r1] == SAND
+
+; Prefer fresh sand; recent trail marks prevent immediately undoing a dig.
+sand_search:
+    goto explore if energy < SAND_RESERVE
+    argmin ttls where tags == SAND -> r0, r1, r2
+    goto explore if r2 != 0
+    dirTo 0, 0, r0, r1 -> r0, r1
+    goto explore if marks[r0, r1] == TRAIL
+    goto trail_step if tags[r0, r1] == GROUND
+    goto dig if tags[r0, r1] == SAND
+
+; Persistent heading, clockwise contour following, bounded exploration.
+explore:
+    goto loop if energy < EXPLORE_RESERVE
+    ; First try the current heading; when a wall is encountered, track it.
+    mov [HEADING] -> r4
+    mov [r4] -> r0
+    add r4, 8 -> r3
+    mov [r3] -> r1
+    goto contour if [CONTOUR]
+    goto straight if tags[r0, r1] == GROUND
+    goto dig if tags[r0, r1] == SAND
+    mov 1 -> [CONTOUR]
+    goto turn
+straight:
+    goto step
+contour:
+    ; Try ninety degrees toward the contour, then scan clockwise.
+    mul [TURN_SIGN], 2 -> r3
+    sub r4, r3 -> r4
+    add r4, 8 -> r4
+    mod r4, 8 -> r4
+    mov [r4] -> r0
+    add r4, 8 -> r3
+    mov [r3] -> r1
+    goto turn if tags[r0, r1] != GROUND
+    goto turn if marks[r0, r1] == TRAIL
+    ; A turn into fresh ground. Keep following the contour.
+    goto planned
+turn:
+    mov 8 -> r5
+turn_scan:
+    add r4, [TURN_SIGN] -> r4
+    add r4, 8 -> r4
+    mod r4, 8 -> r4
+    mov [r4] -> r0
+    add r4, 8 -> r3
+    mov [r3] -> r1
+    goto turn_next if marks[r0, r1] == TRAIL
+    goto planned if tags[r0, r1] == GROUND
+    goto planned_dig if tags[r0, r1] == SAND
+turn_next:
+    sub r5, 1 -> r5
+    goto turn_scan if r5
+    ; A short-term trail is not a hard obstacle; choose the oldest open tile.
+    mov 0 -> [CONTOUR]
+    rand 8 -> [HEADING]
+    argmin ttls where tags == GROUND within 1 -> r0, r1, r2
+    goto loop if r2 == EMPTY
+    goto trail_step
+planned:
+    mov r4 -> [HEADING]
+    ; Periodically restart a straight traversal instead of orbiting small rocks.
+    add [CONTOUR_STEPS], 1 -> [CONTOUR_STEPS]
+    goto trail_step if [CONTOUR_STEPS] < CONTOUR_LIMIT
+    mov 0 -> [CONTOUR_STEPS]
+    mov 0 -> [CONTOUR]
+    goto trail_step
+planned_dig:
+    mov r4 -> [HEADING]
+    mov 0 -> [CONTOUR]
+    goto dig
+trail_step:
+    mark TRAIL, TRAIL_TTL
+step:
+    move r0, r1
+    goto loop
+
+; Excavate by putting displaced sand behind us or on low-value free ground.
+dig:
+    goto explore if energy < 800
+    mul r0, -1 -> r2
+    mul r1, -1 -> r3
+    goto can_build if tags[r2, r3] == GROUND
+    argmin food where tags == GROUND within 1 -> r2, r3, r4
+    goto loop if r4 == EMPTY
+can_build:
+    mark TRAIL, TRAIL_TTL
+    build r0, r1, r2, r3
+    goto step if tags[r0, r1] == GROUND
+    goto loop
+
+; Continue attacking while the original target is present.
+defend:
+    attack r0, r1
+    goto defend if enemies[r0, r1]
+    goto loop
